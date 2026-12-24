@@ -1,0 +1,495 @@
+/* =====================================================
+   ১. সেটিংস — শুধু এই অংশটা আপনার তথ্য দিয়ে বদলান
+   ===================================================== */
+const CONFIG = {
+  whatsapp: '8801XXXXXXXXX',          // আপনার WhatsApp নম্বর: 880 দিয়ে, + ছাড়া
+  phone: '01XXXXXXXXX',
+  email: '',
+  address: 'ঢাকা, বাংলাদেশ',
+  facebook: 'https://facebook.com/',  // আপনার পেজের লিংক
+  instagram: 'https://instagram.com/',
+  // Supabase → Project Settings → API থেকে। খালি থাকলে নিচের ডেমো প্রোডাক্ট দেখাবে।
+  // এখানে শুধু "anon / publishable" key দিন, কখনো service_role / secret key নয়।
+  supabaseUrl: '',
+  supabaseAnonKey: ''
+};
+
+const DELIVERY = { inside: { label: 'ঢাকার ভেতরে', fee: 80 }, outside: { label: 'ঢাকার বাইরে', fee: 150 } };
+
+const POLICIES = {
+  return: ['রিটার্ন পলিসি', 'পণ্য হাতে পাওয়ার সময় চেক করে নিন। ভুল বা ত্রুটিপূর্ণ পণ্য পেলে ৩ দিনের মধ্যে WhatsApp-এ জানান। ব্যবহার করা বা ধোয়া পণ্য ফেরত নেওয়া হয় না।'],
+  delivery: ['ডেলিভারি পলিসি', 'ঢাকার ভেতরে ডেলিভারি চার্জ ৳৮০, ঢাকার বাইরে ৳১৫০। সাধারণত ঢাকায় ১–৩ দিন এবং ঢাকার বাইরে ৩–৫ দিন সময় লাগে।']
+};
+
+const CATEGORIES = { all: 'All', new: 'New Arrivals', eid: 'Eid Collection', casual: 'Casual Wear', party: 'Party Wear' };
+const SIZES = ['Unstitched', 'S', 'M', 'L', 'XL'];
+const STATUSES = ['Pending', 'Confirmed', 'Delivered', 'Cancelled'];
+
+/* =====================================================
+   ২. ডেমো প্রোডাক্ট — দাম, ফেব্রিক ঠিক করে নিন
+   ===================================================== */
+const img = (name, n) => Array.from({ length: n }, (_, i) => `assets/images/products/${name}-${i + 1}.jpg`);
+const DEMO = [
+  { id: 'simorina-grey', title: 'গ্রে পেইজলি এমব্রয়ডারি থ্রি-পিস', price: 2850, sale_price: 2450, fabric: 'Lawn', work: 'গলা ও বুকে রঙিন সুতার এমব্রয়ডারি ও সিকোয়েন্স, প্রিন্টেড ওড়না', categories: ['new', 'casual'], colors: ['Grey'], sizes: SIZES, images: img('grey', 3), in_stock: true },
+  { id: 'simorina-pink', title: 'রানি পিংক সিকোয়েন্স পার্টি থ্রি-পিস', price: 4500, sale_price: 3950, fabric: 'Silk blend', work: 'গোল্ডেন সিকোয়েন্স জাল নকশা, কাজ করা অর্গানজা ওড়না', categories: ['new', 'eid', 'party'], colors: ['Pink'], sizes: SIZES, images: img('pink', 4), in_stock: true },
+  { id: 'simorina-purple', title: 'রয়্যাল পার্পল অর্গানজা থ্রি-পিস', price: 5200, sale_price: null, fabric: 'Organza', work: 'ইয়োক ও হাতায় গোল্ডেন-নেভি এমব্রয়ডারি', categories: ['eid', 'party'], colors: ['Purple'], sizes: SIZES, images: img('purple', 4), in_stock: true }
+];
+
+/* ---------- helpers ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tk = n => '৳' + Number(n).toLocaleString('en-IN');
+const finalPrice = p => p.sale_price ?? p.price;
+const priceHTML = p => `<span class="price"><b>${tk(finalPrice(p))}</b>${p.sale_price != null && p.sale_price < p.price ? `<s>${tk(p.price)}</s>` : ''}</span>`;
+const list = v => String(v).split(',').map(s => s.trim()).filter(Boolean);
+const store = {
+  get() { try { return JSON.parse(localStorage.getItem('simorina-cart')) || []; } catch { return []; } },
+  set(v) { try { localStorage.setItem('simorina-cart', JSON.stringify(v)); } catch {} }
+};
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (t.hidden = true), 3000);
+}
+
+let db = null, products = [], cart = store.get();
+const view = { category: 'all', q: '', price: '', color: '', sort: '' };
+
+/* ---------- Supabase (CDN থেকে, কোনো build লাগে না) ---------- */
+function loadSupabase() {
+  if (!CONFIG.supabaseUrl || !CONFIG.supabaseAnonKey) return Promise.resolve(null);
+  return new Promise(resolve => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    s.onload = () => resolve(window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey));
+    s.onerror = () => resolve(null);
+    document.head.append(s);
+  });
+}
+
+async function loadProducts() {
+  if (db) {
+    const { data, error } = await db.from('products').select('*').order('created_at', { ascending: false });
+    if (!error) return data;
+    console.error(error);
+  }
+  return DEMO;
+}
+
+/* ---------- listing ---------- */
+function renderTabs() {
+  const html = Object.entries(CATEGORIES).map(([k, v]) => `<button data-cat="${k}" class="${view.category === k ? 'on' : ''}">${v}</button>`).join('');
+  $('#nav').innerHTML = html;
+  $('#tabs').innerHTML = html;
+}
+
+function renderColors() {
+  const colors = [...new Set(products.flatMap(p => p.colors))];
+  $('#colorFilter').innerHTML = '<option value="">সব রং</option>' + colors.map(c => `<option>${esc(c)}</option>`).join('');
+}
+
+function renderGrid() {
+  const [min, max] = view.price ? view.price.split('-').map(Number) : [0, Infinity];
+  const q = view.q.trim().toLowerCase();
+  const items = products.filter(p =>
+    (view.category === 'all' || p.categories.includes(view.category)) &&
+    finalPrice(p) >= min && finalPrice(p) <= max &&
+    (!view.color || p.colors.includes(view.color)) &&
+    (!q || [p.title, p.fabric, p.work, ...p.colors].join(' ').toLowerCase().includes(q)));
+  if (view.sort) items.sort((a, b) => (finalPrice(a) - finalPrice(b)) * (view.sort === 'low' ? 1 : -1));
+
+  $('#grid').innerHTML = items.map(p => `
+    <article class="card">
+      <button class="pic" data-open="${esc(p.id)}" aria-label="${esc(p.title)}">
+        <img src="${esc(p.images[0])}" alt="${esc(p.title)}" loading="lazy">
+        ${!p.in_stock ? '<span class="tag out">Out of Stock</span>' : p.sale_price != null && p.sale_price < p.price ? `<span class="tag">-${Math.round((1 - p.sale_price / p.price) * 100)}%</span>` : ''}
+      </button>
+      <div class="card-body">
+        <h3>${esc(p.title)}</h3>
+        ${priceHTML(p)}
+        <button class="btn ghost" data-open="${esc(p.id)}">View Details</button>
+        <button class="btn" data-open="${esc(p.id)}" ${p.in_stock ? '' : 'disabled'}>Add to Cart</button>
+      </div>
+    </article>`).join('') || '<p class="empty">কোনো প্রোডাক্ট পাওয়া যায়নি।</p>';
+}
+
+/* ---------- layers ---------- */
+function closeAll() {
+  $('#modal').hidden = true;
+  $('#drawer').classList.remove('open');
+  $('#overlay').hidden = true;
+  document.body.classList.remove('locked');
+}
+function showLayer() { $('#overlay').hidden = false; document.body.classList.add('locked'); }
+
+function openModal(html) {
+  const m = $('#modal');
+  m.innerHTML = `<div class="head"><span></span><button class="close" data-close aria-label="বন্ধ করুন">×</button></div>${html}`;
+  m.hidden = false; m.scrollTop = 0; showLayer();
+}
+
+/* ---------- product detail ---------- */
+function openProduct(id) {
+  const p = products.find(x => String(x.id) === id);
+  if (!p) return;
+  // একটি মাত্র অপশন থাকলে আগেই বেছে রাখা হয়, সাইজ কাস্টমারকে বাছতে হবে
+  const sel = { size: p.sizes.length === 1 ? p.sizes[0] : '', color: p.colors.length === 1 ? p.colors[0] : '', qty: 1 };
+  const chips = (key, values) => `<div class="chips">${values.map(v => `<button type="button" data-${key}="${esc(v)}" class="${sel[key] === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>`;
+
+  openModal(`<div class="detail">
+    <div>
+      <div class="zoom" id="zoom"><img src="${esc(p.images[0])}" alt="${esc(p.title)}"></div>
+      <div class="thumbs">${p.images.map((s, i) => `<button data-thumb="${esc(s)}" class="${i ? '' : 'on'}"><img src="${esc(s)}" alt="ছবি ${i + 1}"></button>`).join('')}</div>
+    </div>
+    <div class="info">
+      <h2>${esc(p.title)}</h2>
+      ${priceHTML(p)}
+      <dl>
+        <dt>ফেব্রিক</dt><dd>${esc(p.fabric)}</dd>
+        <dt>কাজ</dt><dd>${esc(p.work)}</dd>
+        <dt>স্টক</dt><dd>${p.in_stock ? '✅ In Stock' : '❌ Out of Stock'}</dd>
+      </dl>
+      <div><b>Size</b>${chips('size', p.sizes)}</div>
+      <div><b>Color</b>${chips('color', p.colors)}</div>
+      <div class="row" style="justify-content:flex-start"><b>Qty</b><span class="qty"><button data-q="-1">−</button><span id="q">1</span><button data-q="1">+</button></span></div>
+      <p class="error" id="pickError"></p>
+      <button class="btn ghost full" data-add ${p.in_stock ? '' : 'disabled'}>Add to Cart</button>
+      <button class="btn full" data-buy ${p.in_stock ? '' : 'disabled'}>Buy Now</button>
+    </div>
+  </div>`);
+
+  const zoom = $('#zoom'), big = $('img', zoom);
+  const move = e => {
+    const r = zoom.getBoundingClientRect();
+    big.style.transformOrigin = `${(e.clientX - r.left) / r.width * 100}% ${(e.clientY - r.top) / r.height * 100}%`;
+  };
+  zoom.onpointerenter = e => e.pointerType === 'mouse' && zoom.classList.add('on');
+  zoom.onpointerleave = e => e.pointerType === 'mouse' && zoom.classList.remove('on');
+  zoom.onpointermove = move;
+  zoom.onclick = e => { move(e); if (e.pointerType !== 'mouse') zoom.classList.toggle('on'); };
+
+  $('#modal .detail').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.thumb) {
+      big.src = d.thumb;
+      $$('.thumbs button').forEach(x => x.classList.toggle('on', x === b));
+    } else if (d.size || d.color) {
+      sel[d.size ? 'size' : 'color'] = d.size || d.color;
+      $$('button', b.parentElement).forEach(x => x.classList.toggle('on', x === b));
+    } else if (d.q) {
+      sel.qty = Math.min(20, Math.max(1, sel.qty + Number(d.q)));
+      $('#q').textContent = sel.qty;
+    } else if ('add' in d || 'buy' in d) {
+      if (!sel.size || !sel.color) { $('#pickError').textContent = 'অনুগ্রহ করে সাইজ ও রং বেছে নিন।'; return; }
+      addToCart(p, sel);
+      closeAll();
+      if ('buy' in d) openCart(); else toast('কার্টে যোগ হয়েছে ✓');
+    }
+  };
+}
+
+/* ---------- cart ---------- */
+function addToCart(p, { size, color, qty }) {
+  const found = cart.find(i => i.product_id === p.id && i.size === size && i.color === color);
+  if (found) found.qty = Math.min(20, found.qty + qty);
+  else cart.push({ product_id: p.id, name: p.title, image: p.images[0], size, color, qty, price: finalPrice(p) });
+  saveCart();
+}
+function saveCart() {
+  store.set(cart);
+  $('#cartCount').textContent = cart.reduce((n, i) => n + i.qty, 0);
+}
+/* পুরনো কার্টে থাকা দাম/স্টক হালনাগাদ করা */
+function syncCart() {
+  cart = cart.flatMap(i => {
+    const p = products.find(x => x.id === i.product_id);
+    return p && p.in_stock ? [{ ...i, price: finalPrice(p), name: p.title }] : [];
+  });
+  saveCart();
+}
+
+const form = { name: '', phone: '', address: '', area: '' };
+const drawerHead = title => `<div class="head"><h2>${title}</h2><button class="close" data-close aria-label="বন্ধ করুন">×</button></div>`;
+
+function totals() {
+  const subtotal = cart.reduce((n, i) => n + i.price * i.qty, 0);
+  const fee = DELIVERY[form.area]?.fee;
+  return { subtotal, fee, total: subtotal + (fee || 0) };
+}
+function totalsHTML() {
+  const t = totals();
+  return `<div class="row"><span>Subtotal</span><span>${tk(t.subtotal)}</span></div>
+    <div class="row"><span>Delivery Charge</span><span>${t.fee ? tk(t.fee) : 'এলাকা বেছে নিন'}</span></div>
+    <div class="row grand"><span>Grand Total</span><span>${tk(t.total)}</span></div>`;
+}
+
+function renderCart() {
+  const d = $('#drawer');
+  if (!cart.length) { d.innerHTML = drawerHead('আপনার কার্ট') + '<p class="empty">কার্ট খালি আছে।</p>'; return; }
+  d.innerHTML = drawerHead('আপনার কার্ট') + cart.map((i, n) => `
+    <div class="item">
+      <img src="${esc(i.image)}" alt="">
+      <div>
+        <b>${esc(i.name)}</b>
+        <div>Size: ${esc(i.size)} · Color: ${esc(i.color)}</div>
+        <div class="row">
+          <span class="qty"><button data-inc="${n}" data-by="-1">−</button><span>${i.qty}</span><button data-inc="${n}" data-by="1">+</button></span>
+          <b>${tk(i.price * i.qty)}</b>
+        </div>
+        <button class="link" data-remove="${n}">Remove</button>
+      </div>
+    </div>`).join('') + `
+    <form class="form" id="checkout" novalidate>
+      <label>পুরো নাম (Full Name)<input type="text" name="name" autocomplete="name" maxlength="80" value="${esc(form.name)}"></label>
+      <label>মোবাইল নম্বর (Phone)<input type="tel" name="phone" autocomplete="tel" placeholder="01XXXXXXXXX" value="${esc(form.phone)}"></label>
+      <label>পূর্ণ ঠিকানা (Delivery Address)<textarea name="address" rows="3" autocomplete="street-address" maxlength="400">${esc(form.address)}</textarea></label>
+      <fieldset><legend>Delivery Area</legend>
+        ${Object.entries(DELIVERY).map(([k, v]) => `<label><input type="radio" name="area" value="${k}" ${form.area === k ? 'checked' : ''}> ${v.label}: ${tk(v.fee)}</label>`).join('')}
+      </fieldset>
+      <div class="totals" id="totals">${totalsHTML()}</div>
+      <p class="error" id="formError" role="alert"></p>
+      <button class="btn wa full" id="confirm">Confirm Order on WhatsApp</button>
+    </form>`;
+
+  const f = $('#checkout');
+  f.oninput = () => {
+    Object.assign(form, Object.fromEntries(new FormData(f)));
+    $('#totals').innerHTML = totalsHTML();
+  };
+  f.onsubmit = e => { e.preventDefault(); placeOrder(); };
+}
+function openCart() { renderCart(); $('#drawer').classList.add('open'); showLayer(); }
+
+/* ---------- order ---------- */
+const orderCode = () => '#ORD-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
+
+async function placeOrder() {
+  const phone = form.phone.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[\s-]/g, '').replace(/^\+?88/, '');
+  const error = form.name.trim().length < 2 ? 'আপনার নাম লিখুন।'
+    : !/^01[3-9]\d{8}$/.test(phone) ? 'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।'
+    : form.address.trim().length < 8 ? 'পূর্ণ ঠিকানা লিখুন।'
+    : !DELIVERY[form.area] ? 'ডেলিভারি এলাকা বেছে নিন।' : '';
+  $('#formError').textContent = error;
+  if (error) return;
+
+  const button = $('#confirm');
+  button.disabled = true; button.textContent = 'অপেক্ষা করুন...';
+
+  const t = totals();
+  const order = {
+    order_code: orderCode(), customer_name: form.name.trim(), phone, address: form.address.trim(), delivery_area: form.area,
+    items: cart.map(({ image, ...i }) => i), subtotal: t.subtotal, delivery_charge: t.fee, total: t.total
+  };
+
+  if (db) {
+    try {
+      let result;
+      for (let tries = 0; tries < 3; tries++) {
+        result = await db.from('orders').insert(order).abortSignal(AbortSignal.timeout(8000));
+        if (result.error?.code !== '23505') break; // একই কোড পড়লে নতুন কোড
+        order.order_code = orderCode();
+      }
+      if (result.error?.message.includes('unavailable')) {
+        button.disabled = false; button.textContent = 'Confirm Order on WhatsApp';
+        $('#formError').textContent = 'কার্টের একটি পণ্য আর স্টকে নেই। পেজ রিফ্রেশ করুন।';
+        return;
+      }
+      // অন্য সমস্যা হলেও অর্ডার আটকাবে না, WhatsApp-এ পৌঁছাবে
+      if (result.error) console.error(result.error);
+    } catch (e) { console.error(e); }
+  }
+
+  const message = [
+    `🛍️ নতুন অর্ডার — SIMORINA FASHION`,
+    `Order ID: ${order.order_code}`, '',
+    `নাম: ${order.customer_name}`, `ফোন: ${order.phone}`, `ঠিকানা: ${order.address}`,
+    `Delivery Area: ${DELIVERY[form.area].label}`, '',
+    'পণ্য:',
+    ...order.items.map((i, n) => `${n + 1}. ${i.name}\n   Size: ${i.size} | Color: ${i.color} | Qty: ${i.qty} | ${tk(i.price)} × ${i.qty} = ${tk(i.price * i.qty)}`),
+    '', `Subtotal: ${tk(order.subtotal)}`, `Delivery Charge: ${tk(order.delivery_charge)}`, `Grand Total: ${tk(order.total)}`
+  ].join('\n');
+  const url = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(message)}`;
+
+  cart = []; saveCart();
+  $('#drawer').innerHTML = drawerHead('অর্ডার') + `
+    <div class="success">
+      <div class="tick">✓</div>
+      <h2>ধন্যবাদ!</h2>
+      <p>আপনার অর্ডার আইডি <b>${order.order_code}</b></p>
+      <p>অর্ডারটি নিশ্চিত করতে WhatsApp-এ মেসেজটি <b>Send</b> করুন।</p>
+      <a class="btn wa" href="${esc(url)}" target="_blank" rel="noopener">WhatsApp খুলুন</a>
+      <button class="btn ghost" data-close>আরও কেনাকাটা করুন</button>
+    </div>`;
+  // Facebook-এর ভেতরের ব্রাউজারে popup আটকে যায়, তাই একই ট্যাবে খোলা হয়
+  setTimeout(() => (location.href = url), 900);
+}
+
+/* ---------- admin ---------- */
+const isAdminRoute = () => /\/admin\/?$/.test(location.pathname) || location.hash === '#admin';
+let adminTab = 'products';
+
+async function renderAdmin() {
+  const el = $('#admin');
+  if (!db) {
+    el.innerHTML = `<div class="panel narrow"><h2>Admin Panel</h2><p>Supabase এখনো যুক্ত করা হয়নি। <b>script.js</b> ফাইলের উপরে <b>supabaseUrl</b> ও <b>supabaseAnonKey</b> বসান।</p><p><a href="./">← দোকানে ফিরুন</a></p></div>`;
+    return;
+  }
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) {
+    el.innerHTML = `<form class="panel form narrow" id="login"><h2>Admin Login</h2>
+      <label>Email<input type="email" name="email" required autocomplete="username"></label>
+      <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+      <p class="error" id="loginError"></p><button class="btn">Login</button></form>`;
+    $('#login').onsubmit = async e => {
+      e.preventDefault();
+      const { error } = await db.auth.signInWithPassword(Object.fromEntries(new FormData(e.target)));
+      if (error) $('#loginError').textContent = error.message; else renderAdmin();
+    };
+    return;
+  }
+  const { data: isAdmin } = await db.rpc('is_admin');
+  el.innerHTML = `<div class="head"><h2>Admin Panel</h2><button class="btn ghost" id="logout">Logout</button></div>
+    <div class="tabs"><button data-tab="products" class="${adminTab === 'products' ? 'on' : ''}">Products</button><button data-tab="orders" class="${adminTab === 'orders' ? 'on' : ''}">Orders</button></div>
+    <div id="adminBody">লোড হচ্ছে...</div>`;
+  $('#logout').onclick = async () => { await db.auth.signOut(); renderAdmin(); };
+  $$('[data-tab]', el).forEach(b => (b.onclick = () => { adminTab = b.dataset.tab; renderAdmin(); }));
+  if (!isAdmin) { $('#adminBody').innerHTML = '<p class="panel">এই অ্যাকাউন্টটি admin তালিকায় নেই। supabase.sql ফাইলের শেষ ধাপটি দেখুন।</p>'; return; }
+  if (adminTab === 'orders') adminOrders(); else adminProducts();
+}
+
+const check = ({ error }) => { if (error) { toast(error.message); throw error; } };
+
+async function adminOrders() {
+  const res = await db.from('orders').select('*').order('created_at', { ascending: false }).limit(200);
+  check(res);
+  const body = $('#adminBody');
+  body.innerHTML = res.data.map(o => `<div class="panel">
+      <div class="row"><b>${esc(o.order_code)}</b><small>${esc(new Date(o.created_at).toLocaleString('en-GB'))}</small></div>
+      <p>${esc(o.customer_name)} · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></p>
+      <p>${esc(o.address)} (${esc(DELIVERY[o.delivery_area]?.label)})</p>
+      <ul style="padding-left:20px">${o.items.map(i => `<li>${esc(i.name)} — ${esc(i.size)}, ${esc(i.color)} × ${esc(i.qty)} (${tk(i.price)})</li>`).join('')}</ul>
+      <div class="row"><b>Total: ${tk(o.total)}</b>
+        <select data-status="${esc(o.id)}">${STATUSES.map(s => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+    </div>`).join('') || '<p class="panel">এখনো কোনো অর্ডার নেই।</p>';
+  body.onchange = async e => {
+    if (!e.target.dataset.status) return;
+    check(await db.from('orders').update({ status: e.target.value }).eq('id', e.target.dataset.status));
+    toast('স্ট্যাটাস আপডেট হয়েছে');
+  };
+}
+
+async function adminProducts() {
+  products = await loadProducts();
+  const body = $('#adminBody');
+  body.innerHTML = `<form class="panel form" id="addForm">
+      <h3>নতুন প্রোডাক্ট</h3>
+      <label>নাম<input type="text" name="title" required></label>
+      <label>Regular price<input type="number" name="price" min="1" required></label>
+      <label>Discount price (না থাকলে খালি)<input type="number" name="sale_price" min="1"></label>
+      <label>ফেব্রিক<input type="text" name="fabric" placeholder="Cotton / Lawn / Muslin"></label>
+      <label>কাজের বিবরণ<textarea name="work" rows="2"></textarea></label>
+      <label>রং (কমা দিয়ে)<input type="text" name="colors" placeholder="Pink, Purple" required></label>
+      <b>Sizes</b><div class="checks">${SIZES.map(s => `<label><input type="checkbox" name="sizes" value="${s}" checked>${s}</label>`).join('')}</div>
+      <b>Categories</b><div class="checks">${Object.entries(CATEGORIES).slice(1).map(([k, v]) => `<label><input type="checkbox" name="categories" value="${k}">${v}</label>`).join('')}</div>
+      <label>ছবি (একাধিক)<input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required></label>
+      <button class="btn">Add Product</button>
+    </form>` + products.map(p => `<div class="panel" data-id="${esc(p.id)}">
+      <div class="item" style="border:0"><img src="${esc(p.images[0])}" alt=""><div><b>${esc(p.title)}</b><div>${priceHTML(p)}</div></div></div>
+      <div class="form">
+        <label>Price<input type="number" data-price min="1" value="${esc(p.price)}"></label>
+        <label>Discount price<input type="number" data-sale min="1" value="${esc(p.sale_price)}"></label>
+      </div>
+      <div class="chips"><button data-act="save">Save price</button><button data-act="stock">${p.in_stock ? '✅ In Stock' : '❌ Out of Stock'}</button><button data-act="delete">Delete</button></div>
+    </div>`).join('');
+
+  $('#addForm').onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target), btn = $('button.btn', e.target);
+    const price = Number(fd.get('price')), sale = fd.get('sale_price') ? Number(fd.get('sale_price')) : null;
+    if (!fd.getAll('sizes').length) return toast('অন্তত একটি সাইজ দিন');
+    if (sale && sale >= price) return toast('Discount price অবশ্যই regular price-এর কম হতে হবে');
+    btn.disabled = true; btn.textContent = 'আপলোড হচ্ছে...';
+    try {
+      const images = [];
+      for (const file of fd.getAll('images')) {
+        const path = `${crypto.randomUUID()}.${file.name.split('.').pop().toLowerCase()}`;
+        check(await db.storage.from('product-images').upload(path, file));
+        images.push(db.storage.from('product-images').getPublicUrl(path).data.publicUrl);
+      }
+      check(await db.from('products').insert({
+        title: fd.get('title'), price, sale_price: sale, fabric: fd.get('fabric'), work: fd.get('work'),
+        colors: list(fd.get('colors')), sizes: fd.getAll('sizes'), categories: fd.getAll('categories'), images
+      }));
+      toast('প্রোডাক্ট যোগ হয়েছে');
+      adminProducts();
+    } catch { btn.disabled = false; btn.textContent = 'Add Product'; }
+  };
+
+  body.onchange = null;
+  body.onclick = async e => {
+    const act = e.target.dataset.act;
+    if (!act) return;
+    const panel = e.target.closest('[data-id]'), p = products.find(x => x.id === panel.dataset.id);
+    const table = db.from('products');
+    if (act === 'delete') {
+      if (!confirm(`"${p.title}" ডিলিট করবেন?`)) return;
+      check(await table.delete().eq('id', p.id));
+      const files = p.images.filter(u => u.includes('/product-images/')).map(u => u.split('/product-images/')[1]);
+      if (files.length) await db.storage.from('product-images').remove(files);
+    } else if (act === 'stock') {
+      check(await table.update({ in_stock: !p.in_stock }).eq('id', p.id));
+    } else {
+      const price = Number($('[data-price]', panel).value), sale = Number($('[data-sale]', panel).value) || null;
+      if (price <= 0 || (sale && sale >= price)) return toast('দাম ঠিক করে দিন');
+      check(await table.update({ price, sale_price: sale }).eq('id', p.id));
+    }
+    toast('সেভ হয়েছে');
+    adminProducts();
+  };
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-cat],[data-open],[data-close],[data-inc],[data-remove],[data-policy],[data-scroll],#cartBtn,#overlay');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.cat) {
+    view.category = d.cat; renderTabs(); renderGrid();
+    $('#products').scrollIntoView();
+  } else if (d.open) openProduct(d.open);
+  else if (t.id === 'cartBtn') openCart();
+  else if (t.id === 'overlay' || 'close' in d) closeAll();
+  else if (d.inc) {
+    const i = cart[d.inc];
+    i.qty = Math.min(20, Math.max(1, i.qty + Number(d.by)));
+    saveCart(); renderCart();
+  } else if (d.remove) { cart.splice(d.remove, 1); saveCart(); renderCart(); }
+  else if (d.policy) openModal(`<h2>${POLICIES[d.policy][0]}</h2><p>${POLICIES[d.policy][1]}</p>`);
+  else if ('scroll' in d) { e.preventDefault(); $('#products').scrollIntoView(); }
+});
+document.addEventListener('keydown', e => e.key === 'Escape' && closeAll());
+$('#search').oninput = e => { view.q = e.target.value; renderGrid(); if (view.q) $('#products').scrollIntoView(); };
+$('#priceFilter').onchange = e => { view.price = e.target.value; renderGrid(); };
+$('#colorFilter').onchange = e => { view.color = e.target.value; renderGrid(); };
+$('#sort').onchange = e => { view.sort = e.target.value; renderGrid(); };
+window.addEventListener('hashchange', () => location.reload());
+
+/* ---------- start ---------- */
+(async function init() {
+  $('#year').textContent = new Date().getFullYear();
+  $('#fbLink').href = CONFIG.facebook;
+  $('#igLink').href = CONFIG.instagram;
+  $('#contactInfo').innerHTML = [CONFIG.address, `ফোন: ${CONFIG.phone}`, CONFIG.email].filter(Boolean).map(esc).join('<br>');
+  renderTabs(); saveCart();
+  db = await loadSupabase();
+  if (isAdminRoute()) {
+    $('#shop').hidden = true; $('#admin').hidden = false;
+    return renderAdmin();
+  }
+  products = await loadProducts();
+  syncCart(); renderColors(); renderGrid();
+})();

@@ -1,0 +1,115 @@
+-- SIMORINA FASHION — Supabase → SQL Editor-এ পুরোটা পেস্ট করে Run করুন
+
+create table public.products (
+  id text primary key default gen_random_uuid()::text,
+  title text not null,
+  price integer not null check (price > 0),
+  sale_price integer check (sale_price > 0 and sale_price < price),
+  fabric text not null default '',
+  work text not null default '',
+  categories text[] not null default '{}',
+  colors text[] not null default '{}',
+  sizes text[] not null default '{Unstitched,S,M,L,XL}',
+  images text[] not null check (cardinality(images) > 0),
+  in_stock boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create table public.orders (
+  id uuid primary key default gen_random_uuid(),
+  order_code text not null unique check (order_code ~ '^#ORD-[A-Z0-9]{4}$'),
+  customer_name text not null check (char_length(customer_name) between 2 and 80),
+  phone text not null check (phone ~ '^01[3-9][0-9]{8}$'),
+  address text not null check (char_length(address) between 8 and 400),
+  delivery_area text not null check (delivery_area in ('inside','outside')),
+  items jsonb not null,
+  subtotal integer not null,
+  delivery_charge integer not null,
+  total integer not null,
+  status text not null default 'Pending' check (status in ('Pending','Confirmed','Delivered','Cancelled')),
+  created_at timestamptz not null default now()
+);
+
+-- কারা admin (শুধু লগইন করলেই admin হয় না)
+create table public.admins (user_id uuid primary key references auth.users(id) on delete cascade);
+
+create function public.is_admin() returns boolean
+language sql stable security definer set search_path = '' as
+$$ select exists (select 1 from public.admins where user_id = auth.uid()) $$;
+
+-- কাস্টমার ব্রাউজার থেকে দাম বদলে দিতে না পারে: সার্ভারেই দাম হিসাব হয়
+create function public.price_order() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare item jsonb; p public.products; n int; clean jsonb := '[]'; sum int := 0;
+begin
+  if jsonb_typeof(new.items) <> 'array' or jsonb_array_length(new.items) not between 1 and 30 then
+    raise exception 'invalid items';
+  end if;
+  for item in select * from jsonb_array_elements(new.items) loop
+    select * into p from public.products where id = item->>'product_id' and in_stock;
+    if not found then raise exception 'product unavailable'; end if;
+    n := (item->>'qty')::int;
+    if n is null or n not between 1 and 20
+       or not coalesce(item->>'size' = any(p.sizes), false)
+       or not coalesce(item->>'color' = any(p.colors), false) then
+      raise exception 'invalid item';
+    end if;
+    sum := sum + coalesce(p.sale_price, p.price) * n;
+    clean := clean || jsonb_build_object('product_id', p.id, 'name', p.title, 'size', item->>'size',
+      'color', item->>'color', 'qty', n, 'price', coalesce(p.sale_price, p.price));
+  end loop;
+  new.items := clean;
+  new.subtotal := sum;
+  new.delivery_charge := case new.delivery_area when 'inside' then 80 else 150 end;
+  new.total := sum + new.delivery_charge;
+  new.status := 'Pending';
+  new.created_at := now();
+  return new;
+end $$;
+
+create trigger price_order before insert on public.orders
+for each row execute function public.price_order();
+
+-- Row Level Security
+alter table public.products enable row level security;
+alter table public.orders enable row level security;
+alter table public.admins enable row level security;
+
+create policy "anyone reads products" on public.products for select using (true);
+create policy "admin adds products" on public.products for insert to authenticated with check (public.is_admin());
+create policy "admin edits products" on public.products for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "admin deletes products" on public.products for delete to authenticated using (public.is_admin());
+
+create policy "anyone places orders" on public.orders for insert to anon, authenticated with check (status = 'Pending');
+create policy "admin reads orders" on public.orders for select to authenticated using (public.is_admin());
+create policy "admin updates orders" on public.orders for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+grant select on public.products to anon, authenticated;
+grant insert, update, delete on public.products to authenticated;
+grant insert on public.orders to anon, authenticated;
+grant select, update on public.orders to authenticated;
+
+-- ছবির জন্য public bucket
+insert into storage.buckets (id, name, public) values ('product-images', 'product-images', true)
+on conflict (id) do nothing;
+
+create policy "admin uploads images" on storage.objects for insert to authenticated
+  with check (bucket_id = 'product-images' and public.is_admin());
+create policy "admin reads images" on storage.objects for select to authenticated
+  using (bucket_id = 'product-images' and public.is_admin());
+create policy "admin deletes images" on storage.objects for delete to authenticated
+  using (bucket_id = 'product-images' and public.is_admin());
+
+-- শুরুর ৩টি প্রোডাক্ট (দাম পরে Admin Panel থেকে ঠিক করুন)
+insert into public.products (id, title, price, sale_price, fabric, work, categories, colors, images) values
+('simorina-grey', 'গ্রে পেইজলি এমব্রয়ডারি থ্রি-পিস', 2850, 2450, 'Lawn', 'গলা ও বুকে রঙিন সুতার এমব্রয়ডারি ও সিকোয়েন্স, প্রিন্টেড ওড়না', '{new,casual}', '{Grey}',
+ '{assets/images/products/grey-1.jpg,assets/images/products/grey-2.jpg,assets/images/products/grey-3.jpg}'),
+('simorina-pink', 'রানি পিংক সিকোয়েন্স পার্টি থ্রি-পিস', 4500, 3950, 'Silk blend', 'গোল্ডেন সিকোয়েন্স জাল নকশা, কাজ করা অর্গানজা ওড়না', '{new,eid,party}', '{Pink}',
+ '{assets/images/products/pink-1.jpg,assets/images/products/pink-2.jpg,assets/images/products/pink-3.jpg,assets/images/products/pink-4.jpg}'),
+('simorina-purple', 'রয়্যাল পার্পল অর্গানজা থ্রি-পিস', 5200, null, 'Organza', 'ইয়োক ও হাতায় গোল্ডেন-নেভি এমব্রয়ডারি', '{eid,party}', '{Purple}',
+ '{assets/images/products/purple-1.jpg,assets/images/products/purple-2.jpg,assets/images/products/purple-3.jpg,assets/images/products/purple-4.jpg}');
+
+-- শেষ ধাপ (আলাদা করে চালান):
+-- ১) Authentication → Users → Add user দিয়ে নিজের email/password বানান
+-- ২) নিচের লাইনে email বসিয়ে, শুরুর "--" মুছে Run করুন
+-- insert into public.admins select id from auth.users where email = 'you@example.com';

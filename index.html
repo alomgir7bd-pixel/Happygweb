@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SIMORINA FASHION — লেডিস থ্রি-পিস</title>
+  <meta name="description" content="SIMORINA FASHION — ঢাকা থেকে লেডিস থ্রি-পিস। WhatsApp-এ অর্ডার করুন।">
+  <meta property="og:title" content="SIMORINA FASHION">
+  <meta property="og:description" content="লেডিস থ্রি-পিস — WhatsApp-এ অর্ডার করুন">
+  <link rel="icon" href="assets/images/brand/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="shop">
+  <header class="header">
+    <div class="wrap header-row">
+      <a href="#" class="brand">
+        <img src="assets/images/brand/logo.png" alt="SIMORINA লোগো">
+        <span>SIMORINA <small>FASHION</small></span>
+      </a>
+      <label class="search">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search" type="search" placeholder="খুঁজুন / Search..." aria-label="Search">
+      </label>
+      <button id="cartBtn" class="icon-btn" aria-label="কার্ট">
+        <svg viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4ZM3 6h18M16 10a4 4 0 0 1-8 0"/></svg>
+        <span id="cartCount" class="badge">0</span>
+      </button>
+    </div>
+    <nav class="wrap nav" id="nav"></nav>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="hero-text">
+        <p class="eyebrow">নতুন কালেকশন</p>
+        <h1>উৎসবের সাজে<br>মনের মতো থ্রি-পিস</h1>
+        <p>এমব্রয়ডারি, প্রিন্ট আর পার্টি ওয়্যার — সারা বাংলাদেশে ডেলিভারি।</p>
+        <a href="#products" class="btn" data-scroll>Shop Now · কেনাকাটা করুন</a>
+      </div>
+      <div class="hero-img">
+        <img src="assets/images/products/pink-3.jpg" alt="গোলাপি থ্রি-পিস">
+      </div>
+    </section>
+
+    <section class="wrap" id="products">
+      <h2 id="listTitle">আমাদের কালেকশন</h2>
+      <div class="tabs" id="tabs"></div>
+      <div class="filters">
+        <select id="priceFilter" aria-label="দাম">
+          <option value="">সব দাম</option>
+          <option value="0-2500">৳২,৫০০ পর্যন্ত</option>
+          <option value="2501-4000">৳২,৫০১ – ৳৪,০০০</option>
+          <option value="4001-999999">৳৪,০০০ এর বেশি</option>
+        </select>
+        <select id="colorFilter" aria-label="রং"></select>
+        <select id="sort" aria-label="সাজান">
+          <option value="">নতুন আগে</option>
+          <option value="low">দাম: কম থেকে বেশি</option>
+          <option value="high">দাম: বেশি থেকে কম</option>
+        </select>
+      </div>
+      <div class="grid" id="grid"><p class="empty">লোড হচ্ছে...</p></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <div>
+        <h3>SIMORINA FASHION</h3>
+        <p>ঢাকা থেকে লেডিস থ্রি-পিস।</p>
+        <p class="socials">
+          <a id="fbLink" target="_blank" rel="noopener">Facebook</a>
+          <a id="igLink" target="_blank" rel="noopener">Instagram</a>
+        </p>
+      </div>
+      <div>
+        <h3>নীতিমালা</h3>
+        <button class="link" data-policy="return">Return Policy · রিটার্ন</button>
+        <button class="link" data-policy="delivery">Delivery Policy · ডেলিভারি</button>
+      </div>
+      <div>
+        <h3>যোগাযোগ</h3>
+        <p id="contactInfo"></p>
+      </div>
+    </div>
+    <div class="wrap pay">
+      <img src="assets/images/brand/payment-banner.jpg" alt="bKash, Nagad, Rocket, Visa, Mastercard" loading="lazy">
+      <p>অনলাইন পেমেন্ট আপাতত বন্ধ আছে।</p>
+    </div>
+    <p class="copy">© <span id="year"></span> SIMORINA FASHION</p>
+  </footer>
+</div>
+
+<!-- Admin panel: yoursite.vercel.app/admin  অথবা  index.html#admin -->
+<div id="admin" class="admin wrap" hidden></div>
+
+<div class="overlay" id="overlay" hidden></div>
+<aside class="drawer" id="drawer" aria-label="কার্ট"></aside>
+<div class="modal" id="modal" role="dialog" aria-modal="true" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="script.js"></script>
+</body>
+</html>
