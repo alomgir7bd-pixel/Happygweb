@@ -10,8 +10,8 @@ const CONFIG = {
   instagram: 'https://instagram.com/',
   // Supabase → Project Settings → API থেকে। খালি থাকলে নিচের ডেমো প্রোডাক্ট দেখাবে।
   // এখানে শুধু "anon / publishable" key দিন, কখনো service_role / secret key নয়।
-  supabaseUrl: '',
-  supabaseAnonKey: ''
+  supabaseUrl: 'https://mpftrnycvwoqooxuhbil.supabase.co',
+  supabaseAnonKey: 'sb_publishable_Ndza8y9YaFsGokvq8vlJjA_VpnoDKcp'
 };
 
 const DELIVERY = { inside: { label: 'ঢাকার ভেতরে', fee: 80 }, outside: { label: 'ঢাকার বাইরে', fee: 150 } };
