@@ -115,6 +115,62 @@ function renderGrid() {
     </article>`).join('') || '<p class="empty">কোনো প্রোডাক্ট পাওয়া যায়নি।</p>';
 }
 
+/* ---------- hero banner ---------- */
+const FALLBACK_HERO = {
+  eyebrow: 'নতুন কালেকশন', headline: 'উৎসবের সাজে\nমনের মতো থ্রি-পিস',
+  subheadline: 'এমব্রয়ডারি, প্রিন্ট আর পার্টি ওয়্যার — সারা বাংলাদেশে ডেলিভারি।',
+  cta_label: 'Shop Now · কেনাকাটা করুন', cta_link: '#products', image_url: 'assets/images/products/pink-3.jpg'
+};
+
+const heroHTML = (b, preview) => `
+  <div class="hero-text">
+    <p class="eyebrow">${esc(b.eyebrow)}</p>
+    <h1>${esc(b.headline)}</h1>
+    <p>${esc(b.subheadline)}</p>
+    ${b.cta_label ? `<a href="#products" class="btn" ${preview ? '' : `data-cta="${esc(b.cta_link)}"`}>${esc(b.cta_label)}</a>` : ''}
+  </div>
+  <div class="hero-img"><img src="${esc(b.image_url || FALLBACK_HERO.image_url)}" alt="${esc(b.headline)}"></div>`;
+
+async function loadHero() {
+  if (db) {
+    try {
+      const { data, error } = await db.from('hero_banners').select('*').eq('is_active', true)
+        .order('sort_order').order('created_at', { ascending: false }).limit(1).abortSignal(AbortSignal.timeout(8000));
+      if (error) console.error(error);
+      else if (data[0]) return data[0];
+    } catch (e) { console.error(e); }
+  }
+  return FALLBACK_HERO;
+}
+
+function renderHero(banner) {
+  const el = $('#hero');
+  el.innerHTML = heroHTML(banner);
+  el.removeAttribute('aria-busy');
+  const image = $('img', el);
+  image.onerror = () => { image.onerror = null; image.src = FALLBACK_HERO.image_url; };
+}
+
+/* "party", "#eid", "Eid Collection", "?category=casual" — সবই ক্যাটাগরি ফিল্টারে যায় */
+const slug = v => String(v).toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+function categoryFor(link) {
+  let v = String(link || '').trim();
+  try { v = decodeURIComponent(v); } catch {}
+  v = slug(v.replace(/^.*(#|[?&]cat(egory)?=|\/category\/)/i, ''));
+  return Object.keys(CATEGORIES).find(k => k === v || slug(CATEGORIES[k]) === v);
+}
+
+function followLink(link) {
+  const category = categoryFor(link);
+  if (!category && /^https:\/\//i.test(link)) return void (location.href = link);
+  if (category) {
+    Object.assign(view, { category, q: '', price: '', color: '', sort: '' });
+    $('#search').value = $('#priceFilter').value = $('#colorFilter').value = $('#sort').value = '';
+    renderTabs(); renderGrid();
+  }
+  $('#products').scrollIntoView();
+}
+
 /* ---------- layers ---------- */
 function closeAll() {
   $('#modal').hidden = true;
@@ -353,12 +409,12 @@ async function renderAdmin() {
   }
   const { data: isAdmin } = await db.rpc('is_admin');
   el.innerHTML = `<div class="head"><h2>Admin Panel</h2><button class="btn ghost" id="logout">Logout</button></div>
-    <div class="tabs"><button data-tab="products" class="${adminTab === 'products' ? 'on' : ''}">Products</button><button data-tab="orders" class="${adminTab === 'orders' ? 'on' : ''}">Orders</button></div>
+    <div class="tabs"><button data-tab="products" class="${adminTab === 'products' ? 'on' : ''}">Products</button><button data-tab="orders" class="${adminTab === 'orders' ? 'on' : ''}">Orders</button><button data-tab="banners" class="${adminTab === 'banners' ? 'on' : ''}">Banners</button></div>
     <div id="adminBody">লোড হচ্ছে...</div>`;
   $('#logout').onclick = async () => { await db.auth.signOut(); renderAdmin(); };
   $$('[data-tab]', el).forEach(b => (b.onclick = () => { adminTab = b.dataset.tab; renderAdmin(); }));
   if (!isAdmin) { $('#adminBody').innerHTML = '<p class="panel">এই অ্যাকাউন্টটি admin তালিকায় নেই। supabase.sql ফাইলের শেষ ধাপটি দেখুন।</p>'; return; }
-  if (adminTab === 'orders') adminOrders(); else adminProducts();
+  if (adminTab === 'orders') adminOrders(); else if (adminTab === 'banners') adminBanners(); else adminProducts();
 }
 
 const check = ({ error }) => { if (error) { toast(error.message); throw error; } };
@@ -452,9 +508,126 @@ async function adminProducts() {
   };
 }
 
+/* ---------- admin: hero banners ---------- */
+const bannerFile = url => String(url).split('/hero-banners/')[1];
+
+async function adminBanners(editId) {
+  const res = await db.from('hero_banners').select('*').order('sort_order').order('created_at', { ascending: false });
+  check(res);
+  const rows = res.data, old = rows.find(b => b.id === editId);
+  const b = old || { eyebrow: 'New Collection', headline: '', subheadline: '', cta_label: 'Shop Now', cta_link: '#products', image_url: '', is_active: true, sort_order: rows.length };
+  const live = rows.find(x => x.is_active);
+  const body = $('#adminBody');
+  const input = (name, label, extra = '') => `<label>${label}<input type="text" name="${name}" value="${esc(b[name])}" ${extra}></label>`;
+
+  body.innerHTML = `
+    <h3>Live Preview</h3>
+    <div class="hero preview" id="preview"></div>
+    <form class="panel form" id="bannerForm">
+      <h3>${old ? 'ব্যানার এডিট' : 'নতুন ব্যানার'}</h3>
+      ${input('eyebrow', 'Eyebrow', 'maxlength="60"')}
+      <label>Headline<textarea name="headline" rows="2" maxlength="120" required>${esc(b.headline)}</textarea></label>
+      <label>Subheadline<textarea name="subheadline" rows="2" maxlength="300">${esc(b.subheadline)}</textarea></label>
+      ${input('cta_label', 'বাটনের লেখা (CTA)', 'maxlength="60"')}
+      ${input('cta_link', 'বাটনের লিংক / ক্যাটাগরি', 'list="ctaLinks"')}
+      <datalist id="ctaLinks"><option value="#products">সব প্রোডাক্ট</option>${Object.entries(CATEGORIES).slice(1).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</datalist>
+      <label>ছবি আপলোড (সর্বোচ্চ ৫ MB)<input type="file" name="file" accept="image/jpeg,image/png,image/webp"></label>
+      ${input('image_url', 'অথবা ছবির URL', 'placeholder="https://..."')}
+      <label>Sort order (ছোট সংখ্যা আগে)<input type="number" name="sort_order" step="1" value="${esc(b.sort_order)}"></label>
+      <div class="checks"><label><input type="checkbox" name="is_active" ${b.is_active ? 'checked' : ''}>Active</label></div>
+      <p class="error" id="bannerError" role="alert"></p>
+      <button class="btn">${old ? 'Save Banner' : 'Add Banner'}</button>
+      ${old ? '<button type="button" class="btn ghost" data-act="cancel">বাতিল</button>' : ''}
+    </form>
+    <div class="panel table-wrap">
+      <p>দোকানে দেখাচ্ছে: <b>${live ? esc(live.headline) : 'ডিফল্ট ব্যানার (কোনো active ব্যানার নেই)'}</b></p>
+      <table class="table"><thead><tr><th>ছবি</th><th>Headline</th><th>ক্রম</th><th>Active</th><th></th></tr></thead><tbody>${rows.map(r => `
+        <tr data-id="${esc(r.id)}">
+          <td><img src="${esc(r.image_url)}" alt=""></td>
+          <td>${esc(r.headline)}</td>
+          <td>${esc(r.sort_order)}</td>
+          <td><input type="checkbox" data-active aria-label="Active" ${r.is_active ? 'checked' : ''}></td>
+          <td><div class="chips"><button data-act="edit">Edit</button><button data-act="delete">Delete</button></div></td>
+        </tr>`).join('')}</tbody></table>
+    </div>`;
+
+  const form = $('#bannerForm');
+  let localImage = '';
+  const values = () => Object.fromEntries(new FormData(form));
+  const preview = () => {
+    const v = values();
+    $('#preview').innerHTML = heroHTML({ ...v, image_url: localImage || v.image_url.trim() });
+    const cta = $('#preview a');
+    if (cta) { cta.removeAttribute('data-cta'); cta.onclick = e => e.preventDefault(); }
+  };
+  form.oninput = e => {
+    if (e.target.name === 'file') {
+      URL.revokeObjectURL(localImage);
+      localImage = e.target.files[0] ? URL.createObjectURL(e.target.files[0]) : '';
+    }
+    $('#bannerError').textContent = '';
+    preview();
+  };
+  preview();
+
+  /* কোনো ব্যানার আর ব্যবহার না করলে আপলোড করা ছবিটা মুছে ফেলা */
+  const cleanup = async (url, id) => {
+    const path = bannerFile(url);
+    if (path && !rows.some(r => r.id !== id && r.image_url === url)) await db.storage.from('hero-banners').remove([path]);
+  };
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const v = values(), file = form.elements.file.files[0], button = $('button.btn', form);
+    let url = v.image_url.trim();
+    const fail = msg => { $('#bannerError').textContent = msg; button.disabled = false; button.textContent = old ? 'Save Banner' : 'Add Banner'; };
+    if (!v.headline.trim()) return fail('Headline লিখুন।');
+    if (!file && !/^(https:\/\/|assets\/)/.test(url)) return fail('ছবি আপলোড করুন, অথবা https:// দিয়ে শুরু URL দিন।');
+    if (file && file.size > 5 * 1024 * 1024) return fail('ছবি ৫ MB-এর কম হতে হবে।');
+    button.disabled = true; button.textContent = 'সেভ হচ্ছে...';
+    if (file) {
+      const path = `${crypto.randomUUID()}.${file.name.split('.').pop().toLowerCase()}`;
+      const { error } = await db.storage.from('hero-banners').upload(path, file);
+      if (error) return fail(error.message);
+      url = db.storage.from('hero-banners').getPublicUrl(path).data.publicUrl;
+    }
+    const row = {
+      eyebrow: v.eyebrow.trim(), headline: v.headline.trim(), subheadline: v.subheadline.trim(),
+      cta_label: v.cta_label.trim(), cta_link: v.cta_link.trim() || '#products',
+      image_url: url, sort_order: Math.trunc(Number(v.sort_order)) || 0, is_active: 'is_active' in v
+    };
+    const table = db.from('hero_banners');
+    const { error } = old ? await table.update(row).eq('id', old.id) : await table.insert(row);
+    if (error) return fail(error.message);
+    if (old && old.image_url !== url) await cleanup(old.image_url, old.id);
+    URL.revokeObjectURL(localImage);
+    toast('ব্যানার সেভ হয়েছে');
+    adminBanners();
+  };
+
+  body.onchange = async e => {
+    if (!e.target.matches('[data-active]')) return;
+    const { error } = await db.from('hero_banners').update({ is_active: e.target.checked }).eq('id', e.target.closest('[data-id]').dataset.id);
+    if (error) toast(error.message); else toast('সেভ হয়েছে');
+    adminBanners();
+  };
+  body.onclick = async e => {
+    const act = e.target.dataset.act;
+    if (!act) return;
+    if (act === 'cancel') return adminBanners();
+    const r = rows.find(x => x.id === e.target.closest('[data-id]').dataset.id);
+    if (act === 'edit') { await adminBanners(r.id); $('#preview').scrollIntoView(); return; }
+    if (!confirm(`"${r.headline}" ব্যানার ডিলিট করবেন?`)) return;
+    check(await db.from('hero_banners').delete().eq('id', r.id));
+    await cleanup(r.image_url, r.id);
+    toast('ডিলিট হয়েছে');
+    adminBanners();
+  };
+}
+
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-cat],[data-open],[data-close],[data-inc],[data-remove],[data-policy],[data-scroll],#cartBtn,#overlay');
+  const t = e.target.closest('[data-cat],[data-open],[data-close],[data-inc],[data-remove],[data-policy],[data-cta],#cartBtn,#overlay');
   if (!t) return;
   const d = t.dataset;
   if (d.cat) {
@@ -469,7 +642,7 @@ document.addEventListener('click', e => {
     saveCart(); renderCart();
   } else if (d.remove) { cart.splice(d.remove, 1); saveCart(); renderCart(); }
   else if (d.policy) openModal(`<h2>${POLICIES[d.policy][0]}</h2><p>${POLICIES[d.policy][1]}</p>`);
-  else if ('scroll' in d) { e.preventDefault(); $('#products').scrollIntoView(); }
+  else if ('cta' in d) { e.preventDefault(); followLink(d.cta); }
 });
 document.addEventListener('keydown', e => e.key === 'Escape' && closeAll());
 $('#search').oninput = e => { view.q = e.target.value; renderGrid(); if (view.q) $('#products').scrollIntoView(); };
@@ -490,6 +663,7 @@ window.addEventListener('hashchange', () => location.reload());
     $('#shop').hidden = true; $('#admin').hidden = false;
     return renderAdmin();
   }
+  loadHero().then(renderHero);
   products = await loadProducts();
   syncCart(); renderColors(); renderGrid();
 })();

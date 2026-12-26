@@ -113,3 +113,38 @@ insert into public.products (id, title, price, sale_price, fabric, work, categor
 -- ১) Authentication → Users → Add user দিয়ে নিজের email/password বানান
 -- ২) নিচের লাইনে email বসিয়ে, শুরুর "--" মুছে Run করুন
 -- insert into public.admins select id from auth.users where email = 'you@example.com';
+
+-- ===== Hero banners =====
+create table public.hero_banners (
+  id uuid primary key default gen_random_uuid(),
+  eyebrow text not null default 'New Collection',
+  headline text not null check (char_length(headline) between 1 and 120),
+  subheadline text not null default '' check (char_length(subheadline) <= 300),
+  cta_label text not null default 'Shop Now' check (char_length(cta_label) <= 60),
+  cta_link text not null default '#products',
+  image_url text not null check (image_url ~ '^(https://|assets/)'),
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.hero_banners enable row level security;
+create policy "anyone reads active banners" on public.hero_banners for select using (is_active or public.is_admin());
+create policy "admin adds banners" on public.hero_banners for insert to authenticated with check (public.is_admin());
+create policy "admin edits banners" on public.hero_banners for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "admin deletes banners" on public.hero_banners for delete to authenticated using (public.is_admin());
+grant select on public.hero_banners to anon, authenticated;
+grant insert, update, delete on public.hero_banners to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('hero-banners', 'hero-banners', true, 5242880, '{image/jpeg,image/png,image/webp}')
+on conflict (id) do nothing;
+create policy "admin uploads banner images" on storage.objects for insert to authenticated
+  with check (bucket_id = 'hero-banners' and public.is_admin());
+create policy "admin reads banner images" on storage.objects for select to authenticated
+  using (bucket_id = 'hero-banners' and public.is_admin());
+create policy "admin deletes banner images" on storage.objects for delete to authenticated
+  using (bucket_id = 'hero-banners' and public.is_admin());
+
+-- বর্তমান ব্যানারটাই প্রথম ব্যানার
+insert into public.hero_banners (eyebrow, headline, subheadline, cta_label, cta_link, image_url) values
+('নতুন কালেকশন', E'উৎসবের সাজে\nমনের মতো থ্রি-পিস', 'এমব্রয়ডারি, প্রিন্ট আর পার্টি ওয়্যার — সারা বাংলাদেশে ডেলিভারি।', 'Shop Now · কেনাকাটা করুন', '#products', 'assets/images/products/pink-3.jpg');
