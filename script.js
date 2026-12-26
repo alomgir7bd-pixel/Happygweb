@@ -665,6 +665,7 @@ window.addEventListener('hashchange', () => location.reload());
 /* ---------- start ---------- */
 (async function init() {
   $('#year').textContent = new Date().getFullYear();
+  $('#waFloat').href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent('আসসালামু আলাইকুম, SIMORINA FASHION-এর থ্রি-পিস সম্পর্কে জানতে চাই।')}`;
   $('#fbLink').href = CONFIG.facebook;
   $('#igLink').href = CONFIG.instagram;
   $('#contactInfo').innerHTML = [CONFIG.address, `ফোন: ${CONFIG.phone}`, CONFIG.email].filter(Boolean).map(esc).join('<br>');

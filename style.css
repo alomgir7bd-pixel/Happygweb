@@ -89,6 +89,10 @@ h2{font-size:24px;margin-bottom:14px}
 .pay img{width:100%;border-radius:12px;background:#fff;margin-bottom:6px}
 .copy{text-align:center;padding:16px;font-size:13px;color:var(--mute)}
 
+.wa-float{position:fixed;z-index:25;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;background:#128c4a;color:#fff;border-radius:99px;padding:13px 18px;font-weight:600;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.wa-float svg{width:24px;height:24px}
+.copy{padding-bottom:88px!important}
+
 .overlay{position:fixed;inset:0;background:rgba(40,20,30,.45);z-index:30}
 .drawer{position:fixed;z-index:40;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding:16px;transform:translateX(105%);visibility:hidden;transition:transform .3s,visibility .3s}
 .drawer.open{transform:none;visibility:visible}
