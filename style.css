@@ -39,12 +39,12 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 @keyframes pulse{to{opacity:.35}}
 
 /* admin banner: প্রিভিউ সব স্ক্রিনে বামে লেখা, ডানে ছবি */
-.admin .hero.preview{grid-template-columns:1.1fr 1fr;margin:0 0 12px}
+.admin .hero.preview{grid-template-columns:1.1fr 1fr;margin:0 0 12px;max-width:640px}
 .admin .preview .hero-text{padding:clamp(12px,4vw,40px)}
 .admin .preview h1{font-size:clamp(18px,4vw,40px)}
 .admin .preview p{font-size:clamp(12px,1.8vw,16px)}
 .admin .preview .btn{font-size:13px;padding:8px 14px}
-.admin .preview .hero-img img{height:100%;min-height:240px;max-height:420px}
+.admin .preview .hero-img img{height:100%;min-height:220px;max-height:280px}
 .admin .form{grid-template-columns:minmax(0,1fr)}
 .admin input[type=file]{width:100%}
 .table-wrap{overflow-x:auto}

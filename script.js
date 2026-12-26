@@ -419,6 +419,15 @@ async function renderAdmin() {
 
 const check = ({ error }) => { if (error) { toast(error.message); throw error; } };
 
+/* ব্রাউজারের popup আটকে গেলেও যেন ডিলিট করা যায়: বাটনে দুইবার চাপতে হয় */
+function confirmed(button) {
+  if (button.dataset.sure) return true;
+  button.dataset.sure = '1';
+  button.textContent = 'নিশ্চিত? আবার চাপুন';
+  setTimeout(() => { delete button.dataset.sure; button.textContent = 'Delete'; }, 5000);
+  return false;
+}
+
 async function adminOrders() {
   const res = await db.from('orders').select('*').order('created_at', { ascending: false }).limit(200);
   check(res);
@@ -492,7 +501,7 @@ async function adminProducts() {
     const panel = e.target.closest('[data-id]'), p = products.find(x => x.id === panel.dataset.id);
     const table = db.from('products');
     if (act === 'delete') {
-      if (!confirm(`"${p.title}" ডিলিট করবেন?`)) return;
+      if (!confirmed(e.target)) return;
       check(await table.delete().eq('id', p.id));
       const files = p.images.filter(u => u.includes('/product-images/')).map(u => u.split('/product-images/')[1]);
       if (files.length) await db.storage.from('product-images').remove(files);
@@ -515,7 +524,7 @@ async function adminBanners(editId) {
   const res = await db.from('hero_banners').select('*').order('sort_order').order('created_at', { ascending: false });
   check(res);
   const rows = res.data, old = rows.find(b => b.id === editId);
-  const b = old || { eyebrow: 'New Collection', headline: '', subheadline: '', cta_label: 'Shop Now', cta_link: '#products', image_url: '', is_active: true, sort_order: rows.length };
+  const b = old || { eyebrow: 'New Collection', headline: '', subheadline: '', cta_label: 'Shop Now', cta_link: '#products', image_url: '', is_active: true, sort_order: rows.length ? Math.min(...rows.map(x => x.sort_order)) - 1 : 0 };
   const live = rows.find(x => x.is_active);
   const body = $('#adminBody');
   const input = (name, label, extra = '') => `<label>${label}<input type="text" name="${name}" value="${esc(b[name])}" ${extra}></label>`;
@@ -544,7 +553,7 @@ async function adminBanners(editId) {
       <table class="table"><thead><tr><th>ছবি</th><th>Headline</th><th>ক্রম</th><th>Active</th><th></th></tr></thead><tbody>${rows.map(r => `
         <tr data-id="${esc(r.id)}">
           <td><img src="${esc(r.image_url)}" alt=""></td>
-          <td>${esc(r.headline)}</td>
+          <td>${esc(r.headline)}${r === live ? '<br><small>✅ দোকানে দেখাচ্ছে</small>' : ''}</td>
           <td>${esc(r.sort_order)}</td>
           <td><input type="checkbox" data-active aria-label="Active" ${r.is_active ? 'checked' : ''}></td>
           <td><div class="chips"><button data-act="edit">Edit</button><button data-act="delete">Delete</button></div></td>
@@ -616,9 +625,11 @@ async function adminBanners(editId) {
     if (!act) return;
     if (act === 'cancel') return adminBanners();
     const r = rows.find(x => x.id === e.target.closest('[data-id]').dataset.id);
-    if (act === 'edit') { await adminBanners(r.id); $('#preview').scrollIntoView(); return; }
-    if (!confirm(`"${r.headline}" ব্যানার ডিলিট করবেন?`)) return;
-    check(await db.from('hero_banners').delete().eq('id', r.id));
+    if (act === 'edit') { await adminBanners(r.id); body.scrollIntoView(); toast('নিচের ফর্মে এডিট করে Save Banner চাপুন'); return; }
+    if (!confirmed(e.target)) return;
+    const gone = await db.from('hero_banners').delete().eq('id', r.id).select();
+    check(gone);
+    if (!gone.data.length) return toast('ডিলিট হয়নি। Logout করে আবার লগইন করুন।');
     await cleanup(r.image_url, r.id);
     toast('ডিলিট হয়েছে');
     adminBanners();
