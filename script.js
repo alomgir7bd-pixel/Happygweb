@@ -203,6 +203,7 @@ function followLink(link) {
 
 /* ---------- layers ---------- */
 function closeAll() {
+  if (new URLSearchParams(location.search).has('p')) history.replaceState(null, '', location.pathname + location.hash);
   $('#modal').hidden = true;
   $('#drawer').classList.remove('open');
   $('#overlay').hidden = true;
@@ -214,6 +215,31 @@ function openModal(html) {
   const m = $('#modal');
   m.innerHTML = `<div class="head"><span></span><button class="close" data-close aria-label="বন্ধ করুন">×</button></div>${html}`;
   m.hidden = false; m.scrollTop = 0; showLayer();
+}
+
+/* ---------- share ও related ---------- */
+const productURL = id => `${location.origin}/?p=${encodeURIComponent(id)}`;
+async function shareProduct(p) {
+  const url = productURL(p.id);
+  if (navigator.share) {
+    try { return await navigator.share({ title: p.title, text: `${p.title} — ${tk(finalPrice(p))}`, url }); }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('প্রোডাক্টের লিংক কপি হয়েছে ✓'); }
+  catch { prompt('লিংকটি কপি করুন', url); }
+}
+
+/* একই ক্যাটাগরির প্রোডাক্ট আগে, তারপর বাকিগুলো */
+function relatedHTML(p) {
+  const score = x => (x.in_stock ? 10 : 0) + x.categories.filter(c => c !== 'new' && p.categories.includes(c)).length;
+  const items = products.filter(x => x.id !== p.id).sort((a, b) => score(b) - score(a)).slice(0, 4);
+  if (!items.length) return '';
+  return `<section class="related"><h3>Related Products</h3><div class="related-grid">${items.map(x => `
+    <button data-open="${esc(x.id)}">
+      <img src="${esc(x.images[0])}" alt="" loading="lazy">
+      <span>${esc(x.title)}</span>
+      ${priceHTML(x)}
+    </button>`).join('')}</div></section>`;
 }
 
 /* ---------- product detail ---------- */
@@ -231,6 +257,7 @@ function openProduct(id) {
     </div>
     <div class="info">
       <h2>${esc(p.title)}</h2>
+      <button type="button" class="share" data-share><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>
       ${priceHTML(p)}
       <dl>
         <dt>ফেব্রিক</dt><dd>${esc(p.fabric)}</dd>
@@ -244,7 +271,7 @@ function openProduct(id) {
       <button class="btn ghost full" data-add ${p.in_stock ? '' : 'disabled'}>Add to Cart</button>
       <button class="btn full" data-buy ${p.in_stock ? '' : 'disabled'}>Buy Now</button>
     </div>
-  </div>`);
+  </div>${relatedHTML(p)}`);
 
   const zoom = $('#zoom'), big = $('img', zoom);
   const move = e => {
@@ -260,7 +287,9 @@ function openProduct(id) {
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
-    if (d.thumb) {
+    if ('share' in d) {
+      shareProduct(p);
+    } else if (d.thumb) {
       big.src = d.thumb;
       $$('.thumbs button').forEach(x => x.classList.toggle('on', x === b));
     } else if (d.size || d.color) {
@@ -742,4 +771,6 @@ window.addEventListener('hashchange', () => location.reload());
   loadHero().then(renderHero);
   products = await loadProducts();
   syncCart(); renderColors(); renderGrid();
+  const shared = new URLSearchParams(location.search).get('p'); // Share করা লিংক
+  if (shared) openProduct(shared);
 })();
