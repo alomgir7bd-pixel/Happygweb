@@ -8,7 +8,7 @@ const CONFIG = {
   address: 'ঢাকা, বাংলাদেশ',
   facebook: 'https://facebook.com/',  // আপনার পেজের লিংক
   instagram: 'https://instagram.com/',
-  messenger: '',                      // যেমন https://m.me/আপনার-পেজ — দিলে নীল চ্যাট বাটন দেখাবে
+  messenger: '',                      // যেমন https://m.me/আপনার-পেজ — খালি থাকলে নীল বাটন facebook লিংকে যাবে
   // Supabase → Project Settings → API থেকে। খালি থাকলে নিচের ডেমো প্রোডাক্ট দেখাবে।
   // এখানে শুধু "anon / publishable" key দিন, কখনো service_role / secret key নয়।
   supabaseUrl: 'https://mpftrnycvwoqooxuhbil.supabase.co',
@@ -695,7 +695,7 @@ window.addEventListener('hashchange', () => location.reload());
 (async function init() {
   $('#year').textContent = new Date().getFullYear();
   $('#waFloat').href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent('আসসালামু আলাইকুম, SIMORINA FASHION-এর থ্রি-পিস সম্পর্কে জানতে চাই।')}`;
-  if (CONFIG.messenger) { $('#msgFloat').href = CONFIG.messenger; $('#msgFloat').hidden = false; }
+  $('#msgFloat').href = CONFIG.messenger || CONFIG.facebook;
   $('#fbLink').href = CONFIG.facebook;
   $('#igLink').href = CONFIG.instagram;
   $('#contactInfo').innerHTML = [CONFIG.address, `ফোন: ${CONFIG.phone}`, CONFIG.email].filter(Boolean).map(esc).join('<br>');
