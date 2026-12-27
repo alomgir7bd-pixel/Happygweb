@@ -19,7 +19,13 @@ const DELIVERY = { inside: { label: 'ঢাকার ভেতরে', fee: 80 }
 
 const POLICIES = {
   return: ['রিটার্ন পলিসি', 'পণ্য হাতে পাওয়ার সময় চেক করে নিন। ভুল বা ত্রুটিপূর্ণ পণ্য পেলে ৩ দিনের মধ্যে WhatsApp-এ জানান। ব্যবহার করা বা ধোয়া পণ্য ফেরত নেওয়া হয় না।'],
-  delivery: ['ডেলিভারি পলিসি', 'ঢাকার ভেতরে ডেলিভারি চার্জ ৳৮০, ঢাকার বাইরে ৳১৫০। সাধারণত ঢাকায় ১–৩ দিন এবং ঢাকার বাইরে ৩–৫ দিন সময় লাগে।']
+  delivery: ['ডেলিভারি পলিসি', 'ঢাকার ভেতরে ডেলিভারি চার্জ ৳৮০, ঢাকার বাইরে ৳১৫০। সাধারণত ঢাকায় ১–৩ দিন এবং ঢাকার বাইরে ৩–৫ দিন সময় লাগে।'],
+  about: ['About us', 'SIMORINA FASHION — ঢাকা থেকে লেডিস থ্রি-পিস। এমব্রয়ডারি, প্রিন্ট আর পার্টি ওয়্যার, সারা বাংলাদেশে ডেলিভারি।'],
+  faq: ['FAQs', '<b>কীভাবে অর্ডার করব?</b><br>প্রোডাক্ট কার্টে যোগ করে নাম, ফোন ও ঠিকানা দিন, তারপর WhatsApp-এ মেসেজটি Send করুন।<br><br><b>ডেলিভারি চার্জ কত?</b><br>ঢাকার ভেতরে ৳৮০, বাইরে ৳১৫০।<br><br><b>কত দিনে পাব?</b><br>সাধারণত ঢাকায় ১–৩ দিন, ঢাকার বাইরে ৩–৫ দিন।<br><br><b>পেমেন্ট কীভাবে করব?</b><br>অনলাইন পেমেন্ট আপাতত বন্ধ। বিস্তারিত WhatsApp-এ জেনে নিন।'],
+  track: ['Track order', 'অর্ডারের অবস্থা জানতে আপনার অর্ডার আইডি (যেমন #ORD-AB12) WhatsApp-এ পাঠান।'],
+  contact: ['Contact us', 'WhatsApp-এ মেসেজ করুন অথবা কল করুন।'],
+  privacy: ['Privacy policy', 'অর্ডার করার সময় দেওয়া আপনার নাম, ফোন নম্বর ও ঠিকানা আমাদের ডেটাবেসে (Supabase) সংরক্ষণ করা হয় এবং WhatsApp মেসেজে যুক্ত হয়। অর্ডার নিশ্চিত ও ডেলিভারি করতে এগুলো ব্যবহার করা হয়। আপনার তথ্য মুছতে চাইলে আমাদের জানান।'],
+  cookie: ['Cookie policy', 'আপনার কার্ট মনে রাখতে ব্রাউজারের লোকাল স্টোরেজ ব্যবহার করা হয়। সাইটে বিজ্ঞাপন ট্র্যাকার নেই। ফন্ট ও প্রয়োজনীয় লাইব্রেরি Google Fonts এবং jsDelivr থেকে লোড হয়।']
 };
 
 const CATEGORIES = { all: 'All', new: 'New Arrivals', eid: 'Eid Collection', casual: 'Casual Wear', party: 'Party Wear' };
@@ -681,7 +687,12 @@ document.addEventListener('click', e => {
     i.qty = Math.min(20, Math.max(1, i.qty + Number(d.by)));
     saveCart(); renderCart();
   } else if (d.remove) { cart.splice(d.remove, 1); saveCart(); renderCart(); }
-  else if (d.policy) openModal(`<h2>${POLICIES[d.policy][0]}</h2><p>${POLICIES[d.policy][1]}</p>`);
+  else if (d.policy) {
+    const text = d.policy === 'track' ? 'আমার অর্ডারের অবস্থা জানতে চাই। অর্ডার আইডি: ' : 'আসসালামু আলাইকুম, SIMORINA FASHION সম্পর্কে জানতে চাই।';
+    const actions = ['track', 'contact'].includes(d.policy)
+      ? `<div class="sheet"><a href="https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">WhatsApp-এ মেসেজ করুন</a><a href="tel:${esc(CONFIG.phone)}">কল করুন: ${esc(CONFIG.phone)}</a></div>` : '';
+    openModal(`<h2>${POLICIES[d.policy][0]}</h2><p>${POLICIES[d.policy][1]}</p>${actions}`);
+  }
   else if ('cta' in d) { e.preventDefault(); followLink(d.cta); }
 });
 document.addEventListener('keydown', e => e.key === 'Escape' && closeAll());
@@ -698,7 +709,7 @@ window.addEventListener('hashchange', () => location.reload());
   $('#msgFloat').href = CONFIG.messenger || CONFIG.facebook;
   $('#fbLink').href = CONFIG.facebook;
   $('#igLink').href = CONFIG.instagram;
-  $('#contactInfo').innerHTML = [CONFIG.address, `ফোন: ${CONFIG.phone}`, CONFIG.email].filter(Boolean).map(esc).join('<br>');
+  $('#contactInfo').innerHTML = ['SIMORINA FASHION — লেডিস থ্রি-পিস', CONFIG.email, `Call us: ${CONFIG.phone}`, CONFIG.address].filter(Boolean).map(esc).join('<br>');
   renderTabs(); saveCart();
   db = await loadSupabase();
   if (isAdminRoute()) {
