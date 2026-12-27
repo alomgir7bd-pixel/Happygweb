@@ -8,6 +8,7 @@ const CONFIG = {
   address: 'ঢাকা, বাংলাদেশ',
   facebook: 'https://facebook.com/',  // আপনার পেজের লিংক
   instagram: 'https://instagram.com/',
+  messenger: '',                      // যেমন https://m.me/আপনার-পেজ — দিলে নীল চ্যাট বাটন দেখাবে
   // Supabase → Project Settings → API থেকে। খালি থাকলে নিচের ডেমো প্রোডাক্ট দেখাবে।
   // এখানে শুধু "anon / publishable" key দিন, কখনো service_role / secret key নয়।
   supabaseUrl: 'https://mpftrnycvwoqooxuhbil.supabase.co',
@@ -257,7 +258,7 @@ function addToCart(p, { size, color, qty }) {
 }
 function saveCart() {
   store.set(cart);
-  $('#cartCount').textContent = cart.reduce((n, i) => n + i.qty, 0);
+  $('#cartCount').textContent = $('#cartCount2').textContent = cart.reduce((n, i) => n + i.qty, 0);
 }
 /* পুরনো কার্টে থাকা দাম/স্টক হালনাগাদ করা */
 function syncCart() {
@@ -636,12 +637,40 @@ async function adminBanners(editId) {
   };
 }
 
+/* ---------- mobile bottom menu ---------- */
+function mobileAction(name) {
+  if (name === 'cart') return openCart();
+  if (name === 'search') {
+    const open = $('.header').classList.toggle('searching');
+    if (open) return $('#search').focus();
+    view.q = $('#search').value = '';
+    return renderGrid();
+  }
+  if (name === 'home') {
+    closeAll();
+    $('.header').classList.remove('searching');
+    Object.assign(view, { category: 'all', q: '', price: '', color: '', sort: '' });
+    $('#search').value = $('#priceFilter').value = $('#colorFilter').value = $('#sort').value = '';
+    renderTabs(); renderGrid();
+    return window.scrollTo({ top: 0 });
+  }
+  const policies = `<button class="link" data-policy="return">Return Policy · রিটার্ন</button><button class="link" data-policy="delivery">Delivery Policy · ডেলিভারি</button>`;
+  if (name === 'menu') return openModal(`<h2>মেনু</h2><div class="sheet">${Object.entries(CATEGORIES).map(([k, v]) => `<button data-cat="${k}">${v}</button>`).join('')}</div>${policies}`);
+  openModal(`<h2>অ্যাকাউন্ট ও সহায়তা</h2><p>অর্ডার করতে অ্যাকাউন্ট লাগে না। অর্ডার বা পণ্য নিয়ে প্রশ্ন থাকলে জানান।</p>
+    <div class="sheet"><a href="${esc($('#waFloat').href)}" target="_blank" rel="noopener">WhatsApp-এ মেসেজ করুন</a><a href="tel:${esc(CONFIG.phone)}">কল করুন: ${esc(CONFIG.phone)}</a></div>${policies}`);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-mob]');
+  if (b) mobileAction(b.dataset.mob);
+});
+
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-cat],[data-open],[data-close],[data-inc],[data-remove],[data-policy],[data-cta],#cartBtn,#overlay');
   if (!t) return;
   const d = t.dataset;
   if (d.cat) {
+    closeAll();
     view.category = d.cat; renderTabs(); renderGrid();
     $('#products').scrollIntoView();
   } else if (d.open) openProduct(d.open);
@@ -666,6 +695,7 @@ window.addEventListener('hashchange', () => location.reload());
 (async function init() {
   $('#year').textContent = new Date().getFullYear();
   $('#waFloat').href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent('আসসালামু আলাইকুম, SIMORINA FASHION-এর থ্রি-পিস সম্পর্কে জানতে চাই।')}`;
+  if (CONFIG.messenger) { $('#msgFloat').href = CONFIG.messenger; $('#msgFloat').hidden = false; }
   $('#fbLink').href = CONFIG.facebook;
   $('#igLink').href = CONFIG.instagram;
   $('#contactInfo').innerHTML = [CONFIG.address, `ফোন: ${CONFIG.phone}`, CONFIG.email].filter(Boolean).map(esc).join('<br>');
