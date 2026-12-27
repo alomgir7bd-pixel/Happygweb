@@ -101,12 +101,12 @@ create policy "admin deletes images" on storage.objects for delete to authentica
   using (bucket_id = 'product-images' and public.is_admin());
 
 -- শুরুর ৩টি প্রোডাক্ট (দাম পরে Admin Panel থেকে ঠিক করুন)
-insert into public.products (id, title, price, sale_price, fabric, work, categories, colors, images) values
-('simorina-grey', 'গ্রে পেইজলি এমব্রয়ডারি থ্রি-পিস', 2850, 2450, 'Lawn', 'গলা ও বুকে রঙিন সুতার এমব্রয়ডারি ও সিকোয়েন্স, প্রিন্টেড ওড়না', '{new,casual}', '{Grey}',
+insert into public.products (id, title, price, sale_price, fabric, work, categories, colors, sizes, images) values
+('simorina-grey', 'গ্রে পেইজলি এমব্রয়ডারি থ্রি-পিস', 2850, 2450, 'Lawn', 'গলা ও বুকে রঙিন সুতার এমব্রয়ডারি ও সিকোয়েন্স, প্রিন্টেড ওড়না', '{new,unstitched}', '{Grey}', '{Unstitched}',
  '{assets/images/products/grey-1.jpg,assets/images/products/grey-2.jpg,assets/images/products/grey-3.jpg}'),
-('simorina-pink', 'রানি পিংক সিকোয়েন্স পার্টি থ্রি-পিস', 4500, 3950, 'Silk blend', 'গোল্ডেন সিকোয়েন্স জাল নকশা, কাজ করা অর্গানজা ওড়না', '{new,eid,party}', '{Pink}',
+('simorina-pink', 'রানি পিংক সিকোয়েন্স পার্টি থ্রি-পিস', 4500, 3950, 'Silk blend', 'গোল্ডেন সিকোয়েন্স জাল নকশা, কাজ করা অর্গানজা ওড়না', '{new,unstitched,party}', '{Pink}', '{Unstitched}',
  '{assets/images/products/pink-1.jpg,assets/images/products/pink-2.jpg,assets/images/products/pink-3.jpg,assets/images/products/pink-4.jpg}'),
-('simorina-purple', 'রয়্যাল পার্পল অর্গানজা থ্রি-পিস', 5200, null, 'Organza', 'ইয়োক ও হাতায় গোল্ডেন-নেভি এমব্রয়ডারি', '{eid,party}', '{Purple}',
+('simorina-purple', 'রয়্যাল পার্পল অর্গানজা থ্রি-পিস', 5200, null, 'Organza', 'ইয়োক ও হাতায় গোল্ডেন-নেভি এমব্রয়ডারি', '{unstitched,party}', '{Purple}', '{Unstitched}',
  '{assets/images/products/purple-1.jpg,assets/images/products/purple-2.jpg,assets/images/products/purple-3.jpg,assets/images/products/purple-4.jpg}');
 
 -- শেষ ধাপ (আলাদা করে চালান):

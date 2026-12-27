@@ -28,8 +28,9 @@ const POLICIES = {
   cookie: ['Cookie policy', 'আপনার কার্ট মনে রাখতে ব্রাউজারের লোকাল স্টোরেজ ব্যবহার করা হয়। সাইটে বিজ্ঞাপন ট্র্যাকার নেই। ফন্ট ও প্রয়োজনীয় লাইব্রেরি Google Fonts এবং jsDelivr থেকে লোড হয়।']
 };
 
-const CATEGORIES = { all: 'All', new: 'New Arrivals', eid: 'Eid Collection', casual: 'Casual Wear', party: 'Party Wear' };
+const CATEGORIES = { all: 'All', new: 'New', ready: 'Ready to Wear', unstitched: 'Unstitched', party: 'Party Wear', kids: "Kids' Wear" };
 const SIZES = ['Unstitched', 'S', 'M', 'L', 'XL'];
+const STITCHED_SIZES = SIZES.filter(s => s !== 'Unstitched');
 const STATUSES = ['Pending', 'Confirmed', 'Delivered', 'Cancelled'];
 
 /* =====================================================
@@ -37,9 +38,9 @@ const STATUSES = ['Pending', 'Confirmed', 'Delivered', 'Cancelled'];
    ===================================================== */
 const img = (name, n) => Array.from({ length: n }, (_, i) => `assets/images/products/${name}-${i + 1}.jpg`);
 const DEMO = [
-  { id: 'simorina-grey', title: 'গ্রে পেইজলি এমব্রয়ডারি থ্রি-পিস', price: 2850, sale_price: 2450, fabric: 'Lawn', work: 'গলা ও বুকে রঙিন সুতার এমব্রয়ডারি ও সিকোয়েন্স, প্রিন্টেড ওড়না', categories: ['new', 'casual'], colors: ['Grey'], sizes: SIZES, images: img('grey', 3), in_stock: true },
-  { id: 'simorina-pink', title: 'রানি পিংক সিকোয়েন্স পার্টি থ্রি-পিস', price: 4500, sale_price: 3950, fabric: 'Silk blend', work: 'গোল্ডেন সিকোয়েন্স জাল নকশা, কাজ করা অর্গানজা ওড়না', categories: ['new', 'eid', 'party'], colors: ['Pink'], sizes: SIZES, images: img('pink', 4), in_stock: true },
-  { id: 'simorina-purple', title: 'রয়্যাল পার্পল অর্গানজা থ্রি-পিস', price: 5200, sale_price: null, fabric: 'Organza', work: 'ইয়োক ও হাতায় গোল্ডেন-নেভি এমব্রয়ডারি', categories: ['eid', 'party'], colors: ['Purple'], sizes: SIZES, images: img('purple', 4), in_stock: true }
+  { id: 'simorina-grey', title: 'গ্রে পেইজলি এমব্রয়ডারি থ্রি-পিস', price: 2850, sale_price: 2450, fabric: 'Lawn', work: 'গলা ও বুকে রঙিন সুতার এমব্রয়ডারি ও সিকোয়েন্স, প্রিন্টেড ওড়না', categories: ['new', 'unstitched'], colors: ['Grey'], sizes: ['Unstitched'], images: img('grey', 3), in_stock: true },
+  { id: 'simorina-pink', title: 'রানি পিংক সিকোয়েন্স পার্টি থ্রি-পিস', price: 4500, sale_price: 3950, fabric: 'Silk blend', work: 'গোল্ডেন সিকোয়েন্স জাল নকশা, কাজ করা অর্গানজা ওড়না', categories: ['new', 'unstitched', 'party'], colors: ['Pink'], sizes: ['Unstitched'], images: img('pink', 4), in_stock: true },
+  { id: 'simorina-purple', title: 'রয়্যাল পার্পল অর্গানজা থ্রি-পিস', price: 5200, sale_price: null, fabric: 'Organza', work: 'ইয়োক ও হাতায় গোল্ডেন-নেভি এমব্রয়ডারি', categories: ['unstitched', 'party'], colors: ['Purple'], sizes: ['Unstitched'], images: img('purple', 4), in_stock: true }
 ];
 
 /* ---------- helpers ---------- */
@@ -49,6 +50,9 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const tk = n => '৳' + Number(n).toLocaleString('en-IN');
 const finalPrice = p => p.sale_price ?? p.price;
 const priceHTML = p => `<span class="price"><b>${tk(finalPrice(p))}</b>${p.sale_price != null && p.sale_price < p.price ? `<s>${tk(p.price)}</s>` : ''}</span>`;
+/* Ready to Wear = Stitched, Unstitched = Unstitched */
+const typeOf = p => p.categories.includes('unstitched') ? 'Unstitched' : p.categories.includes('ready') ? 'Stitched' : '';
+const typeBadge = p => typeOf(p) ? `<span class="type-badge">${typeOf(p)}</span>` : '';
 const list = v => String(v).split(',').map(s => s.trim()).filter(Boolean);
 const store = {
   get() { try { return JSON.parse(localStorage.getItem('simorina-cart')) || []; } catch { return []; } },
@@ -111,6 +115,7 @@ function renderGrid() {
     <article class="card">
       <button class="pic" data-open="${esc(p.id)}" aria-label="${esc(p.title)}">
         <img src="${esc(p.images[0])}" alt="${esc(p.title)}" loading="lazy">
+        ${typeBadge(p)}
         ${!p.in_stock ? '<span class="tag out">Out of Stock</span>' : p.sale_price != null && p.sale_price < p.price ? `<span class="tag">-${Math.round((1 - p.sale_price / p.price) * 100)}%</span>` : ''}
       </button>
       <div class="card-body">
@@ -192,6 +197,7 @@ function categoryFor(link) {
 
 function followLink(link) {
   const category = categoryFor(link);
+  leaveProduct();
   if (!category && /^https:\/\//i.test(link)) return void (location.href = link);
   if (category) {
     Object.assign(view, { category, q: '', price: '', color: '', sort: '' });
@@ -203,7 +209,6 @@ function followLink(link) {
 
 /* ---------- layers ---------- */
 function closeAll() {
-  if (new URLSearchParams(location.search).has('p')) history.replaceState(null, '', location.pathname + location.hash);
   $('#modal').hidden = true;
   $('#drawer').classList.remove('open');
   $('#overlay').hidden = true;
@@ -218,7 +223,29 @@ function openModal(html) {
 }
 
 /* ---------- share ও related ---------- */
-const productURL = id => `${location.origin}/?p=${encodeURIComponent(id)}`;
+const productURL = id => `${location.origin}/product/${encodeURIComponent(id)}`;
+
+/* ---------- route: /  এবং  /product/<id> ---------- */
+const onProductPath = () => /^\/product(\/|$)/.test(location.pathname);
+const productId = () => { try { return decodeURIComponent(location.pathname.split('/')[2] || ''); } catch { return ''; } };
+
+function route() {
+  const page = $('#productPage'), id = productId(), single = onProductPath() && !!id;
+  page.hidden = !single;
+  $('#hero').hidden = onProductPath(); // /product/ — শুধু সব প্রোডাক্টের তালিকা
+  $('#products').hidden = single;
+  document.title = 'SIMORINA FASHION — লেডিস থ্রি-পিস';
+  if (single) openProduct(id); else page.innerHTML = '';
+}
+function go(path) {
+  closeAll();
+  history.pushState(null, '', path);
+  route();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+/* প্রোডাক্ট পেজ থেকে ক্যাটাগরি/সার্চ ব্যবহার করলে তালিকায় ফেরা */
+const leaveProduct = () => { if (onProductPath()) go('/'); };
+window.addEventListener('popstate', () => { closeAll(); route(); });
 async function shareProduct(p) {
   const url = productURL(p.id);
   if (navigator.share) {
@@ -244,18 +271,21 @@ function relatedHTML(p) {
 
 /* ---------- product detail ---------- */
 function openProduct(id) {
+  const page = $('#productPage');
   const p = products.find(x => String(x.id) === id);
-  if (!p) return;
+  if (!p) { page.innerHTML = '<p class="empty">প্রোডাক্টটি পাওয়া যায়নি। <a href="/">সব প্রোডাক্ট দেখুন</a></p>'; return; }
+  document.title = `${p.title} — SIMORINA FASHION`;
   // একটি মাত্র অপশন থাকলে আগেই বেছে রাখা হয়, সাইজ কাস্টমারকে বাছতে হবে
   const sel = { size: p.sizes.length === 1 ? p.sizes[0] : '', color: p.colors.length === 1 ? p.colors[0] : '', qty: 1 };
   const chips = (key, values) => `<div class="chips">${values.map(v => `<button type="button" data-${key}="${esc(v)}" class="${sel[key] === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>`;
 
-  openModal(`<div class="detail">
+  page.innerHTML = `<p class="crumbs"><a href="/">Home</a> › ${esc(p.title)}</p><div class="detail">
     <div>
-      <div class="zoom" id="zoom"><img src="${esc(p.images[0])}" alt="${esc(p.title)}"></div>
+      <div class="zoom" id="zoom"><img src="${esc(p.images[0])}" alt="${esc(p.title)}">${typeBadge(p)}</div>
       <div class="thumbs">${p.images.map((s, i) => `<button data-thumb="${esc(s)}" class="${i ? '' : 'on'}"><img src="${esc(s)}" alt="ছবি ${i + 1}"></button>`).join('')}</div>
     </div>
     <div class="info">
+      ${typeOf(p) ? `<p class="type-label">${typeOf(p)}</p>` : ''}
       <h2>${esc(p.title)}</h2>
       <button type="button" class="share" data-share><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>
       ${priceHTML(p)}
@@ -271,7 +301,7 @@ function openProduct(id) {
       <button class="btn ghost full" data-add ${p.in_stock ? '' : 'disabled'}>Add to Cart</button>
       <button class="btn full" data-buy ${p.in_stock ? '' : 'disabled'}>Buy Now</button>
     </div>
-  </div>${relatedHTML(p)}`);
+  </div>${relatedHTML(p)}`;
 
   const zoom = $('#zoom'), big = $('img', zoom);
   const move = e => {
@@ -283,7 +313,7 @@ function openProduct(id) {
   zoom.onpointermove = move;
   zoom.onclick = e => { move(e); if (e.pointerType !== 'mouse') zoom.classList.toggle('on'); };
 
-  $('#modal .detail').onclick = e => {
+  $('#productPage .detail').onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
@@ -301,7 +331,7 @@ function openProduct(id) {
     } else if ('add' in d || 'buy' in d) {
       if (!sel.size || !sel.color) { $('#pickError').textContent = 'অনুগ্রহ করে সাইজ ও রং বেছে নিন।'; return; }
       addToCart(p, sel);
-      closeAll();
+      $('#pickError').textContent = '';
       if ('buy' in d) openCart(); else toast('কার্টে যোগ হয়েছে ✓');
     }
   };
@@ -322,7 +352,7 @@ function saveCart() {
 function syncCart() {
   cart = cart.flatMap(i => {
     const p = products.find(x => x.id === i.product_id);
-    return p && p.in_stock ? [{ ...i, price: finalPrice(p), name: p.title }] : [];
+    return p && p.in_stock && p.sizes.includes(i.size) ? [{ ...i, price: finalPrice(p), name: p.title }] : [];
   });
   saveCart();
 }
@@ -506,6 +536,9 @@ async function adminOrders() {
   };
 }
 
+const categoryChecks = selected => Object.entries(CATEGORIES).slice(1)
+  .map(([k, v]) => `<label><input type="checkbox" name="categories" value="${k}" ${selected.includes(k) ? 'checked' : ''}>${v}</label>`).join('');
+
 async function adminProducts() {
   products = await loadProducts();
   const body = $('#adminBody');
@@ -517,8 +550,8 @@ async function adminProducts() {
       <label>ফেব্রিক<input type="text" name="fabric" placeholder="Cotton / Lawn / Muslin"></label>
       <label>কাজের বিবরণ<textarea name="work" rows="2"></textarea></label>
       <label>রং (কমা দিয়ে)<input type="text" name="colors" placeholder="Pink, Purple" required></label>
-      <b>Sizes</b><div class="checks">${SIZES.map(s => `<label><input type="checkbox" name="sizes" value="${s}" checked>${s}</label>`).join('')}</div>
-      <b>Categories</b><div class="checks">${Object.entries(CATEGORIES).slice(1).map(([k, v]) => `<label><input type="checkbox" name="categories" value="${k}">${v}</label>`).join('')}</div>
+      <b>Categories</b><div class="checks">${categoryChecks([])}</div>
+      <b>Sizes</b><div class="checks">${SIZES.map(s => `<label><input type="checkbox" name="sizes" value="${s}" ${s === 'Unstitched' ? '' : 'checked'}>${s}</label>`).join('')}</div>
       <label>ছবি (একাধিক)<input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required></label>
       <button class="btn">Add Product</button>
     </form>` + products.map(p => `<div class="panel" data-id="${esc(p.id)}">
@@ -527,8 +560,17 @@ async function adminProducts() {
         <label>Price<input type="number" data-price min="1" value="${esc(p.price)}"></label>
         <label>Discount price<input type="number" data-sale min="1" value="${esc(p.sale_price)}"></label>
       </div>
-      <div class="chips"><button data-act="save">Save price</button><button data-act="stock">${p.in_stock ? '✅ In Stock' : '❌ Out of Stock'}</button><button data-act="delete">Delete</button></div>
+      <div class="checks" data-cats>${categoryChecks(p.categories)}</div>
+      <div class="chips"><button data-act="save">Save</button><button data-act="stock">${p.in_stock ? '✅ In Stock' : '❌ Out of Stock'}</button><button data-act="delete">Delete</button></div>
     </div>`).join('');
+
+  /* Unstitched বাছলে সাইজ "Unstitched", Ready to Wear বাছলে S–XL নিজে থেকেই বসে */
+  $('#addForm').onchange = e => {
+    if (e.target.name !== 'categories' || !e.target.checked || !['ready', 'unstitched'].includes(e.target.value)) return;
+    const unstitched = e.target.value === 'unstitched';
+    $$('[name="categories"]', e.currentTarget).forEach(c => { if (c.value === (unstitched ? 'ready' : 'unstitched')) c.checked = false; });
+    $$('[name="sizes"]', e.currentTarget).forEach(c => (c.checked = (c.value === 'Unstitched') === unstitched));
+  };
 
   $('#addForm').onsubmit = async e => {
     e.preventDefault();
@@ -553,7 +595,12 @@ async function adminProducts() {
     } catch { btn.disabled = false; btn.textContent = 'Add Product'; }
   };
 
-  body.onchange = null;
+  body.onchange = e => {
+    const box = e.target.closest('[data-cats]');
+    if (!box || !e.target.checked || !['ready', 'unstitched'].includes(e.target.value)) return;
+    const other = e.target.value === 'ready' ? 'unstitched' : 'ready';
+    $(`input[value="${other}"]`, box).checked = false;
+  };
   body.onclick = async e => {
     const act = e.target.dataset.act;
     if (!act) return;
@@ -569,7 +616,10 @@ async function adminProducts() {
     } else {
       const price = Number($('[data-price]', panel).value), sale = Number($('[data-sale]', panel).value) || null;
       if (price <= 0 || (sale && sale >= price)) return toast('দাম ঠিক করে দিন');
-      check(await table.update({ price, sale_price: sale }).eq('id', p.id));
+      const categories = $$('[data-cats] input:checked', panel).map(c => c.value);
+      const stitched = p.sizes.filter(x => x !== 'Unstitched');
+      const sizes = categories.includes('unstitched') ? ['Unstitched'] : categories.includes('ready') ? (stitched.length ? stitched : STITCHED_SIZES) : p.sizes;
+      check(await table.update({ price, sale_price: sale, categories, sizes }).eq('id', p.id));
     }
     toast('সেভ হয়েছে');
     adminProducts();
@@ -706,6 +756,7 @@ function mobileAction(name) {
   }
   if (name === 'home') {
     closeAll();
+    leaveProduct();
     $('.header').classList.remove('searching');
     Object.assign(view, { category: 'all', q: '', price: '', color: '', sort: '' });
     $('#search').value = $('#priceFilter').value = $('#colorFilter').value = $('#sort').value = '';
@@ -729,9 +780,10 @@ document.addEventListener('click', e => {
   const d = t.dataset;
   if (d.cat) {
     closeAll();
+    leaveProduct();
     view.category = d.cat; renderTabs(); renderGrid();
     $('#products').scrollIntoView();
-  } else if (d.open) openProduct(d.open);
+  } else if (d.open) go(`/product/${encodeURIComponent(d.open)}`);
   else if (t.id === 'cartBtn') openCart();
   else if (t.id === 'overlay' || 'close' in d) closeAll();
   else if (d.inc) {
@@ -748,7 +800,7 @@ document.addEventListener('click', e => {
   else if ('cta' in d) { e.preventDefault(); followLink(d.cta); }
 });
 document.addEventListener('keydown', e => e.key === 'Escape' && closeAll());
-$('#search').oninput = e => { view.q = e.target.value; renderGrid(); if (view.q) $('#products').scrollIntoView(); };
+$('#search').oninput = e => { view.q = e.target.value; if (view.q) leaveProduct(); renderGrid(); if (view.q) $('#products').scrollIntoView(); };
 $('#priceFilter').onchange = e => { view.price = e.target.value; renderGrid(); };
 $('#colorFilter').onchange = e => { view.color = e.target.value; renderGrid(); };
 $('#sort').onchange = e => { view.sort = e.target.value; renderGrid(); };
@@ -768,9 +820,11 @@ window.addEventListener('hashchange', () => location.reload());
     $('#shop').hidden = true; $('#admin').hidden = false;
     return renderAdmin();
   }
+  if (onProductPath()) { $('#hero').hidden = true; $('#products').hidden = !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
   loadHero().then(renderHero);
   products = await loadProducts();
   syncCart(); renderColors(); renderGrid();
-  const shared = new URLSearchParams(location.search).get('p'); // Share করা লিংক
-  if (shared) openProduct(shared);
+  const old = new URLSearchParams(location.search).get('p'); // আগের ?p= লিংক
+  if (old) history.replaceState(null, '', `/product/${encodeURIComponent(old)}`);
+  route();
 })();
