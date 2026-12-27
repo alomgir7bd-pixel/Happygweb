@@ -11,7 +11,7 @@
   <link rel="icon" href="assets/images/brand/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Roboto:ital,wght@0,400;0,500;0,700;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -48,23 +48,10 @@
       <div class="hero-img"><span class="sk photo"></span></div>
     </section>
 
+    <div id="sections" hidden></div>
+
     <section class="wrap" id="products">
-      <h2 id="listTitle">আমাদের কালেকশন</h2>
-      <div class="tabs" id="tabs"></div>
-      <div class="filters">
-        <select id="priceFilter" aria-label="দাম">
-          <option value="">সব দাম</option>
-          <option value="0-2500">৳২,৫০০ পর্যন্ত</option>
-          <option value="2501-4000">৳২,৫০১ – ৳৪,০০০</option>
-          <option value="4001-999999">৳৪,০০০ এর বেশি</option>
-        </select>
-        <select id="colorFilter" aria-label="রং"></select>
-        <select id="sort" aria-label="সাজান">
-          <option value="">নতুন আগে</option>
-          <option value="low">দাম: কম থেকে বেশি</option>
-          <option value="high">দাম: বেশি থেকে কম</option>
-        </select>
-      </div>
+      <h2 id="listTitle" class="sec-title">All Products</h2>
       <div class="grid" id="grid"><p class="empty">লোড হচ্ছে...</p></div>
     </section>
   </main>

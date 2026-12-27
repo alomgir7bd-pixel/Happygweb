@@ -118,7 +118,7 @@ insert into public.products (id, title, price, sale_price, fabric, work, categor
 create table public.hero_banners (
   id uuid primary key default gen_random_uuid(),
   eyebrow text not null default 'New Collection',
-  headline text not null check (char_length(headline) between 1 and 120),
+  headline text not null default '' check (char_length(headline) <= 120),
   subheadline text not null default '' check (char_length(subheadline) <= 300),
   cta_label text not null default 'Shop Now' check (char_length(cta_label) <= 60),
   cta_link text not null default '#products',

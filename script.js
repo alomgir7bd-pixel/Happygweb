@@ -66,7 +66,7 @@ function toast(msg) {
 }
 
 let db = null, products = [], cart = store.get();
-const view = { category: 'all', q: '', price: '', color: '', sort: '' };
+const view = { category: 'all', q: '' };
 
 /* ---------- Supabase (CDN থেকে, কোনো build লাগে না) ---------- */
 function loadSupabase() {
@@ -91,25 +91,66 @@ async function loadProducts() {
 
 /* ---------- listing ---------- */
 function renderTabs() {
-  const html = Object.entries(CATEGORIES).map(([k, v]) => `<button data-cat="${k}" class="${view.category === k ? 'on' : ''}">${v}</button>`).join('');
-  $('#nav').innerHTML = html;
-  $('#tabs').innerHTML = html;
+  $('#nav').innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<button data-cat="${k}" class="${view.category === k ? 'on' : ''}">${v}</button>`).join('');
 }
 
-function renderColors() {
-  const colors = [...new Set(products.flatMap(p => p.colors))];
-  $('#colorFilter').innerHTML = '<option value="">সব রং</option>' + colors.map(c => `<option>${esc(c)}</option>`).join('');
+function showCategory(category) {
+  Object.assign(view, { category, q: '' });
+  $('#search').value = '';
+  renderTabs(); renderGrid();
+  if (category === 'all') window.scrollTo({ top: 0 }); else $('#products').scrollIntoView();
+}
+
+/* হোমপেজের সেকশন: [ক্যাটাগরি, ছোট লেখা, বড় লেখা, ব্যাকগ্রাউন্ড] */
+const SECTIONS = [
+  ['new', 'Fresh in Store', 'New Arrivals', '#fbf6f4'],
+  ['ready', 'Stitched & Ready', 'Stitched', '#f3f6f9'],
+  ['unstitched', 'Cut to Your Measure', 'Unstitched', '#f9f6ee'],
+  ['kids', 'Ready to Wear', 'Kids Wear', '#fbf6f4']
+];
+
+const miniCard = (p, isNew) => `
+  <button class="mini" data-open="${esc(p.id)}">
+    <span class="mini-pic">
+      <img src="${esc(p.images[0])}" alt="" loading="lazy">
+      ${!p.in_stock ? '<span class="type-badge">Out of Stock</span>' : isNew ? '<span class="type-badge">New</span>' : ''}
+    </span>
+    <span class="mini-name">${esc(p.title)}</span>
+    ${priceHTML(p)}
+  </button>`;
+
+function renderSections() {
+  $('#sections').innerHTML = SECTIONS.map(([key, eyebrow, title, bg]) => {
+    const items = products.filter(p => p.categories.includes(key)).slice(0, 12);
+    if (!items.length) return ''; // খালি সেকশন দেখায় না
+    return `<section class="sec" style="background:${bg}"><div class="wrap">
+      <p class="sec-eyebrow">${eyebrow}</p>
+      <h2 class="sec-title">${title}</h2>
+      <div class="sec-bar">
+        <button data-cat="${key}">View all ›</button>
+        <button class="arrow" data-slide="-1" aria-label="আগেরগুলো">‹</button>
+        <button class="arrow" data-slide="1" aria-label="পরেরগুলো">›</button>
+      </div>
+      <div class="sec-row">${items.map(p => miniCard(p, key === 'new')).join('')}</div>
+    </div></section>`;
+  }).join('');
+}
+
+/* হোমে সেকশন, আর ক্যাটাগরি/সার্চ/"/product/" হলে পুরো তালিকা */
+function layout() {
+  const single = onProductPath() && !!productId();
+  const home = !onProductPath() && view.category === 'all' && !view.q.trim();
+  $('#sections').hidden = !home;
+  $('#products').hidden = single || home;
 }
 
 function renderGrid() {
-  const [min, max] = view.price ? view.price.split('-').map(Number) : [0, Infinity];
   const q = view.q.trim().toLowerCase();
   const items = products.filter(p =>
     (view.category === 'all' || p.categories.includes(view.category)) &&
-    finalPrice(p) >= min && finalPrice(p) <= max &&
-    (!view.color || p.colors.includes(view.color)) &&
     (!q || [p.title, p.fabric, p.work, ...p.colors].join(' ').toLowerCase().includes(q)));
-  if (view.sort) items.sort((a, b) => (finalPrice(a) - finalPrice(b)) * (view.sort === 'low' ? 1 : -1));
+  $('#listTitle').textContent = q ? 'Search' : view.category === 'all' ? 'All Products' : CATEGORIES[view.category];
+  layout();
 
   $('#grid').innerHTML = items.map(p => `
     <article class="card">
@@ -129,19 +170,18 @@ function renderGrid() {
 
 /* ---------- hero banner ---------- */
 const FALLBACK_HERO = {
-  eyebrow: 'নতুন কালেকশন', headline: 'উৎসবের সাজে\nমনের মতো থ্রি-পিস',
-  subheadline: 'এমব্রয়ডারি, প্রিন্ট আর পার্টি ওয়্যার — সারা বাংলাদেশে ডেলিভারি।',
-  cta_label: 'Shop Now · কেনাকাটা করুন', cta_link: '#products', image_url: 'assets/images/products/pink-3.jpg'
+  eyebrow: '', headline: 'SIMORINA FASHION',
+  subheadline: 'Colorful Elegance Always',
+  cta_label: 'Shop Now', cta_link: '#products', image_url: 'assets/images/products/pink-3.jpg'
 };
 
+/* বড় লেখা ছবির ভেতরেই থাকে; ওপরে শুধু ছোট লেখা আর Shop Now */
 const heroHTML = (b, preview) => `
-  <div class="hero-text">
-    <p class="eyebrow">${esc(b.eyebrow)}</p>
-    <h1>${esc(b.headline)}</h1>
-    <p>${esc(b.subheadline)}</p>
-    ${b.cta_label ? `<a href="#products" class="btn" ${preview ? '' : `data-cta="${esc(b.cta_link)}"`}>${esc(b.cta_label)}</a>` : ''}
-  </div>
-  <div class="hero-img"><img src="${esc(b.image_url || FALLBACK_HERO.image_url)}" alt="${esc(b.headline)}"></div>`;
+  <img class="hero-bg" src="${esc(b.image_url || FALLBACK_HERO.image_url)}" alt="${esc(b.headline || 'SIMORINA FASHION')}">
+  <div class="hero-over">
+    ${b.subheadline ? `<p>${esc(b.subheadline)}</p>` : ''}
+    <a href="#products" class="shop-now" ${preview ? '' : `data-cta="${esc(b.cta_link)}"`}>${esc(b.cta_label || 'Shop Now')} →</a>
+  </div>`;
 
 const MAX_SLIDES = 5, SLIDE_MS = 4000;
 
@@ -199,12 +239,9 @@ function followLink(link) {
   const category = categoryFor(link);
   leaveProduct();
   if (!category && /^https:\/\//i.test(link)) return void (location.href = link);
-  if (category) {
-    Object.assign(view, { category, q: '', price: '', color: '', sort: '' });
-    $('#search').value = $('#priceFilter').value = $('#colorFilter').value = $('#sort').value = '';
-    renderTabs(); renderGrid();
-  }
-  $('#products').scrollIntoView();
+  if (category && category !== 'all') return showCategory(category);
+  showCategory('all');
+  $('#sections').scrollIntoView();
 }
 
 /* ---------- layers ---------- */
@@ -233,7 +270,7 @@ function route() {
   const page = $('#productPage'), id = productId(), single = onProductPath() && !!id;
   page.hidden = !single;
   $('#hero').hidden = onProductPath(); // /product/ — শুধু সব প্রোডাক্টের তালিকা
-  $('#products').hidden = single;
+  layout();
   document.title = 'SIMORINA FASHION — লেডিস থ্রি-পিস';
   if (single) openProduct(id); else page.innerHTML = '';
 }
@@ -643,10 +680,10 @@ async function adminBanners(editId) {
     <div class="hero preview" id="preview"></div>
     <form class="panel form" id="bannerForm">
       <h3>${old ? 'ব্যানার এডিট' : 'নতুন ব্যানার'}</h3>
-      ${input('eyebrow', 'Eyebrow', 'maxlength="60"')}
-      <label>Headline<textarea name="headline" rows="2" maxlength="120" required>${esc(b.headline)}</textarea></label>
-      <label>Subheadline<textarea name="subheadline" rows="2" maxlength="300">${esc(b.subheadline)}</textarea></label>
-      ${input('cta_label', 'বাটনের লেখা (CTA)', 'maxlength="60"')}
+      <p>বড় লেখা ছবির মধ্যেই ডিজাইন করে দিন। ছবির মাপ: চওড়া, যেমন 1600 × 650।</p>
+      ${input('subheadline', 'ছোট লেখা (যেমন Colorful Elegance Always)', 'maxlength="300"')}
+      ${input('headline', 'ব্যানারের নাম (শুধু admin তালিকায় দেখাবে)', 'maxlength="120"')}
+      ${input('cta_label', 'বাটনের লেখা', 'maxlength="60"')}
       ${input('cta_link', 'বাটনের লিংক / ক্যাটাগরি', 'list="ctaLinks"')}
       <datalist id="ctaLinks"><option value="#products">সব প্রোডাক্ট</option>${Object.entries(CATEGORIES).slice(1).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</datalist>
       <label>ছবি আপলোড (সর্বোচ্চ ৫ MB)<input type="file" name="file" accept="image/jpeg,image/png,image/webp"></label>
@@ -659,7 +696,7 @@ async function adminBanners(editId) {
     </form>
     <div class="panel table-wrap">
       <p>দোকানে দেখাচ্ছে: <b>${live.length ? `${live.length}টি ব্যানার, ৪ সেকেন্ড পর পর বদলায়` : 'ডিফল্ট ব্যানার (কোনো active ব্যানার নেই)'}</b></p>
-      <table class="table"><thead><tr><th>ছবি</th><th>Headline</th><th>ক্রম</th><th>Active</th><th></th></tr></thead><tbody>${rows.map(r => `
+      <table class="table"><thead><tr><th>ছবি</th><th>নাম</th><th>ক্রম</th><th>Active</th><th></th></tr></thead><tbody>${rows.map(r => `
         <tr data-id="${esc(r.id)}">
           <td><img src="${esc(r.image_url)}" alt=""></td>
           <td>${esc(r.headline)}${live.includes(r) ? '<br><small>✅ দোকানে দেখাচ্ছে</small>' : ''}</td>
@@ -699,7 +736,6 @@ async function adminBanners(editId) {
     const v = values(), file = form.elements.file.files[0], button = $('button.btn', form);
     let url = v.image_url.trim();
     const fail = msg => { $('#bannerError').textContent = msg; button.disabled = false; button.textContent = old ? 'Save Banner' : 'Add Banner'; };
-    if (!v.headline.trim()) return fail('Headline লিখুন।');
     if (!file && !/^(https:\/\/|assets\/)/.test(url)) return fail('ছবি আপলোড করুন, অথবা https:// দিয়ে শুরু URL দিন।');
     if (file && file.size > 5 * 1024 * 1024) return fail('ছবি ৫ MB-এর কম হতে হবে।');
     button.disabled = true; button.textContent = 'সেভ হচ্ছে...';
@@ -710,7 +746,7 @@ async function adminBanners(editId) {
       url = db.storage.from('hero-banners').getPublicUrl(path).data.publicUrl;
     }
     const row = {
-      eyebrow: v.eyebrow.trim(), headline: v.headline.trim(), subheadline: v.subheadline.trim(),
+      headline: v.headline.trim(), subheadline: v.subheadline.trim(),
       cta_label: v.cta_label.trim(), cta_link: v.cta_link.trim() || '#products',
       image_url: url, sort_order: Math.trunc(Number(v.sort_order)) || 0, is_active: 'is_active' in v
     };
@@ -758,10 +794,7 @@ function mobileAction(name) {
     closeAll();
     leaveProduct();
     $('.header').classList.remove('searching');
-    Object.assign(view, { category: 'all', q: '', price: '', color: '', sort: '' });
-    $('#search').value = $('#priceFilter').value = $('#colorFilter').value = $('#sort').value = '';
-    renderTabs(); renderGrid();
-    return window.scrollTo({ top: 0 });
+    return showCategory('all');
   }
   const policies = `<button class="link" data-policy="return">Return Policy · রিটার্ন</button><button class="link" data-policy="delivery">Delivery Policy · ডেলিভারি</button>`;
   if (name === 'menu') return openModal(`<h2>মেনু</h2><div class="sheet">${Object.entries(CATEGORIES).map(([k, v]) => `<button data-cat="${k}">${v}</button>`).join('')}</div>${policies}`);
@@ -781,8 +814,7 @@ document.addEventListener('click', e => {
   if (d.cat) {
     closeAll();
     leaveProduct();
-    view.category = d.cat; renderTabs(); renderGrid();
-    $('#products').scrollIntoView();
+    showCategory(d.cat);
   } else if (d.open) go(`/product/${encodeURIComponent(d.open)}`);
   else if (t.id === 'cartBtn') openCart();
   else if (t.id === 'overlay' || 'close' in d) closeAll();
@@ -801,9 +833,12 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => e.key === 'Escape' && closeAll());
 $('#search').oninput = e => { view.q = e.target.value; if (view.q) leaveProduct(); renderGrid(); if (view.q) $('#products').scrollIntoView(); };
-$('#priceFilter').onchange = e => { view.price = e.target.value; renderGrid(); };
-$('#colorFilter').onchange = e => { view.color = e.target.value; renderGrid(); };
-$('#sort').onchange = e => { view.sort = e.target.value; renderGrid(); };
+document.addEventListener('click', e => {
+  const arrow = e.target.closest('[data-slide]');
+  if (!arrow) return;
+  const row = $('.sec-row', arrow.closest('.sec'));
+  row.scrollBy({ left: Number(arrow.dataset.slide) * row.clientWidth * .8, behavior: 'smooth' });
+});
 window.addEventListener('hashchange', () => location.reload());
 
 /* ---------- start ---------- */
@@ -823,7 +858,7 @@ window.addEventListener('hashchange', () => location.reload());
   if (onProductPath()) { $('#hero').hidden = true; $('#products').hidden = !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
   loadHero().then(renderHero);
   products = await loadProducts();
-  syncCart(); renderColors(); renderGrid();
+  syncCart(); renderSections(); renderGrid();
   const old = new URLSearchParams(location.search).get('p'); // আগের ?p= লিংক
   if (old) history.replaceState(null, '', `/product/${encodeURIComponent(old)}`);
   route();

@@ -214,3 +214,38 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
 .zoom{position:relative}
 .type-badge{position:absolute;left:10px;top:10px;z-index:1;background:#fff;color:#222;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:99px;padding:4px 12px;box-shadow:0 1px 4px rgba(0,0,0,.15);pointer-events:none}
 .type-label{color:var(--gold);font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;margin:0}
+
+/* ---------- ব্যানার: পুরো ছবি, নিচে-বামে ছোট লেখা ও Shop Now ---------- */
+.hero.slide,.hero.preview,.hero.wrap[aria-busy]{display:block;position:relative;aspect-ratio:2.45/1;min-height:0;padding:0;border-radius:24px;overflow:hidden;background:var(--cream)}
+.hero.wrap[aria-busy][hidden]{display:none}
+.hero.wrap[aria-busy]>*{display:none}
+.hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%}
+.hero-over{position:absolute;left:4.5%;bottom:9%;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.hero-over p{margin:0;font:italic 400 clamp(11px,1.6vw,18px) Roboto,sans-serif;color:#d9b45c;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.shop-now{background:#fff;color:#111;font:700 clamp(10px,1.2vw,15px) Roboto,sans-serif;text-transform:uppercase;text-decoration:none;border-radius:99px;padding:clamp(6px,1vw,13px) clamp(14px,2.3vw,28px);box-shadow:0 2px 8px rgba(0,0,0,.2)}
+
+/* ---------- হোমপেজের সেকশন ---------- */
+.sec{padding:34px 0 26px;font-family:Roboto,'Hind Siliguri',sans-serif}
+#sections{margin-top:20px}
+#sections[hidden]{display:none}
+.sec-eyebrow{margin:0;text-align:center;color:var(--gold);font-size:12px;font-weight:700;letter-spacing:.22em;text-transform:uppercase}
+.sec-title,#products h2.sec-title{margin:4px 0 14px;text-align:center;font:700 28px/1.25 Roboto,'Hind Siliguri',sans-serif;text-transform:uppercase;color:#1a1a1a}
+.sec-bar{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:14px}
+.sec-bar button{border:0;background:none;font:500 13px Roboto,sans-serif;color:#222}
+.sec-bar .arrow{width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid var(--line);font-size:20px;line-height:1}
+.sec-row{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.sec-row::-webkit-scrollbar{display:none}
+.mini{flex:0 0 calc((100% - 56px)/5);min-width:0;scroll-snap-align:start;border:0;background:none;padding:0;text-align:left;display:flex;flex-direction:column;gap:5px;font-family:inherit}
+.mini-pic{position:relative;display:block;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--cream)}
+.mini-pic img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.mini:hover img{transform:scale(1.05)}
+.mini-name{font-size:14px;font-weight:700;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.mini .price b{color:var(--gold);font-size:14px}
+@media (max-width:900px){.mini{flex-basis:calc((100% - 28px)/3)}}
+@media (max-width:600px){
+  .mini{flex-basis:44%}
+  .sec{padding:26px 0 20px}
+  .sec-title,#products h2.sec-title{font-size:22px}
+  .hero.slide,.hero.preview,.hero.wrap[aria-busy]{border-radius:14px}
+  .hero-over{gap:5px}
+}
