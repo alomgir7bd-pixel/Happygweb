@@ -3,6 +3,9 @@
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/product", "destination": "/index.html" },
     { "source": "/product/", "destination": "/index.html" },
-    { "source": "/product/:id", "destination": "/index.html" }
+    { "source": "/product/:id", "destination": "/index.html" },
+    { "source": "/blog", "destination": "/index.html" },
+    { "source": "/blog/:id", "destination": "/index.html" },
+    { "source": "/review", "destination": "/index.html" }
   ]
 }

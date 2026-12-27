@@ -24,7 +24,7 @@ const POLICIES = {
   faq: ['FAQs', '<b>কীভাবে অর্ডার করব?</b><br>প্রোডাক্ট কার্টে যোগ করে নাম, ফোন ও ঠিকানা দিন, তারপর WhatsApp-এ মেসেজটি Send করুন।<br><br><b>ডেলিভারি চার্জ কত?</b><br>ঢাকার ভেতরে ৳৮০, বাইরে ৳১৫০।<br><br><b>কত দিনে পাব?</b><br>সাধারণত ঢাকায় ১–৩ দিন, ঢাকার বাইরে ৩–৫ দিন।<br><br><b>পেমেন্ট কীভাবে করব?</b><br>অনলাইন পেমেন্ট আপাতত বন্ধ। বিস্তারিত WhatsApp-এ জেনে নিন।'],
   track: ['Track order', 'অর্ডারের অবস্থা জানতে আপনার অর্ডার আইডি (যেমন #ORD-AB12) WhatsApp-এ পাঠান।'],
   contact: ['Contact us', 'WhatsApp-এ মেসেজ করুন অথবা কল করুন।'],
-  privacy: ['Privacy policy', 'অর্ডার করার সময় দেওয়া আপনার নাম, ফোন নম্বর ও ঠিকানা আমাদের ডেটাবেসে (Supabase) সংরক্ষণ করা হয় এবং WhatsApp মেসেজে যুক্ত হয়। অর্ডার নিশ্চিত ও ডেলিভারি করতে এগুলো ব্যবহার করা হয়। আপনার তথ্য মুছতে চাইলে আমাদের জানান।'],
+  privacy: ['Privacy policy', 'অর্ডার করার সময় দেওয়া আপনার নাম, ফোন নম্বর ও ঠিকানা আমাদের ডেটাবেসে (Supabase) সংরক্ষণ করা হয় এবং WhatsApp মেসেজে যুক্ত হয়। অর্ডার নিশ্চিত ও ডেলিভারি করতে এগুলো ব্যবহার করা হয়। রিভিউ দিলে আপনার নাম, পেশা, রেটিং ও মন্তব্য অনুমোদনের পর সাইটে সবাই দেখতে পাবেন। আপনার তথ্য মুছতে চাইলে আমাদের জানান।'],
   cookie: ['Cookie policy', 'আপনার কার্ট মনে রাখতে ব্রাউজারের লোকাল স্টোরেজ ব্যবহার করা হয়। সাইটে বিজ্ঞাপন ট্র্যাকার নেই। ফন্ট ও প্রয়োজনীয় লাইব্রেরি Google Fonts এবং jsDelivr থেকে লোড হয়।']
 };
 
@@ -138,10 +138,11 @@ function renderSections() {
 
 /* হোমে সেকশন, আর ক্যাটাগরি/সার্চ/"/product/" হলে পুরো তালিকা */
 function layout() {
-  const single = onProductPath() && !!productId();
-  const home = !onProductPath() && view.category === 'all' && !view.q.trim();
+  const single = onProductPath() && !!productId(), other = onBlogPath();
+  const home = !onProductPath() && !other && view.category === 'all' && !view.q.trim();
   $('#sections').hidden = !home;
-  $('#products').hidden = single || home;
+  $('#community').hidden = !home;
+  $('#products').hidden = single || home || other;
 }
 
 function renderGrid() {
@@ -244,6 +245,112 @@ function followLink(link) {
   $('#sections').scrollIntoView();
 }
 
+/* ---------- customer reviews ও blog ---------- */
+let reviews = [], posts = [], postsReady = false;
+const stars = n => '★'.repeat(n) + `<i>${'★'.repeat(5 - n)}</i>`;
+const postDate = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+const postCard = x => `
+  <a class="post" href="/blog/${esc(x.id)}" data-nav>
+    <img src="${esc(x.image_url || 'assets/images/brand/logo.png')}" alt="" loading="lazy">
+    <span><b>${esc(x.title)}</b><small>${esc(postDate(x.created_at))}</small><em>Read More</em></span>
+  </a>`;
+
+async function loadCommunity() {
+  if (db) {
+    const [r, b] = await Promise.all([
+      db.from('reviews').select('*').eq('is_approved', true).order('created_at', { ascending: false }).limit(20),
+      db.from('blog_posts').select('*').eq('is_published', true).order('created_at', { ascending: false }).limit(50)
+    ]);
+    if (r.error) console.error(r.error); else reviews = r.data;
+    if (b.error) console.error(b.error); else posts = b.data;
+  }
+  postsReady = true;
+  renderCommunity();
+  if (onBlogPath()) renderBlogPage();
+}
+
+function renderCommunity() {
+  $('#community').innerHTML = `
+    <section class="sec reviews"><div class="wrap">
+      <p class="sec-eyebrow">Customer Reviews</p>
+      <h2 class="sec-title">ক্রেতাদের মতামত</h2>
+      ${reviews.length ? `<div class="review-row">${reviews.map(r => `
+        <article class="review">
+          <header><span class="quote">”</span><span class="who"><b>${esc(r.name)}</b><small>${esc(r.role)}</small></span><span class="avatar">${esc([...r.name.trim()][0].toUpperCase())}</span></header>
+          <p>${esc(r.comment)}</p>
+          <div class="stars">${stars(r.rating)}</div>
+        </article>`).join('')}</div>` : '<p class="empty">প্রথম রিভিউটি আপনিই দিন।</p>'}
+      <p class="center"><button class="btn" data-review>রিভিউ দিন</button></p>
+    </div></section>
+    ${posts.length ? `<section class="sec blogs"><div class="wrap">
+      <div class="blog-head"><h2>Latest Blogs</h2><a href="/blog" data-nav>VIEW ALL</a></div>
+      <div class="post-grid">${posts.slice(0, 4).map(postCard).join('')}</div>
+    </div></section>` : ''}`;
+}
+
+function renderBlogPage() {
+  const page = $('#blogPage'), id = location.pathname.split('/')[2];
+  if (!postsReady) { page.innerHTML = '<p class="empty">লোড হচ্ছে...</p>'; return; }
+  if (!id) {
+    document.title = 'Blog — SIMORINA FASHION';
+    page.innerHTML = `<h2 class="sec-title">Blog</h2>` + (posts.length ? `<div class="post-grid">${posts.map(postCard).join('')}</div>` : '<p class="empty">এখনো কোনো ব্লগ প্রকাশ হয়নি।</p>');
+    return;
+  }
+  const x = posts.find(p => String(p.id) === id);
+  if (!x) { page.innerHTML = '<p class="empty">লেখাটি পাওয়া যায়নি। <a href="/blog" data-nav>সব ব্লগ দেখুন</a></p>'; return; }
+  document.title = `${x.title} — SIMORINA FASHION`;
+  page.innerHTML = `<article class="article">
+    <p class="crumbs"><a href="/" data-nav>Home</a> › <a href="/blog" data-nav>Blog</a></p>
+    <h1>${esc(x.title)}</h1><small>${esc(postDate(x.created_at))}</small>
+    ${x.image_url ? `<img src="${esc(x.image_url)}" alt="">` : ''}
+    <div class="body">${esc(x.body)}</div>
+  </article>`;
+}
+
+function openReviewForm() {
+  openModal(`<h2>রিভিউ দিন</h2>
+    <form class="form" id="reviewForm" novalidate>
+      <label>আপনার নাম<input type="text" name="name" maxlength="60" autocomplete="name"></label>
+      <label>পেশা (ইচ্ছা হলে)<input type="text" name="role" maxlength="60" placeholder="যেমন: শিক্ষিকা"></label>
+      <fieldset class="rate"><legend>রেটিং</legend>${[5, 4, 3, 2, 1].map(n => `<input type="radio" name="rating" value="${n}" id="r${n}"><label for="r${n}" aria-label="${n} তারা">★</label>`).join('')}</fieldset>
+      <label>আপনার মতামত<textarea name="comment" rows="4" maxlength="600"></textarea></label>
+      <input type="text" name="website" class="trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <small>নাম, পেশা, রেটিং ও মতামত অনুমোদনের পর সাইটে সবাই দেখতে পাবেন।</small>
+      <p class="error" id="reviewError" role="alert"></p>
+      <button class="btn full">জমা দিন</button>
+    </form>`);
+  const f = $('#reviewForm');
+  f.oninput = () => ($('#reviewError').textContent = '');
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(f)), button = $('button.btn', f);
+    const row = { name: v.name.trim(), role: v.role.trim(), rating: Number(v.rating), comment: v.comment.trim() };
+    const error = row.name.length < 2 ? 'আপনার নাম লিখুন।' : !row.rating ? 'তারায় চাপ দিয়ে রেটিং দিন।' : row.comment.length < 5 ? 'আপনার মতামত লিখুন।' : '';
+    $('#reviewError').textContent = error;
+    if (error) return;
+    button.disabled = true; button.textContent = 'জমা হচ্ছে...';
+    let failed = !db;
+    if (db && !v.website) { // website ঘরটি শুধু বট পূরণ করে
+      try { failed = !!(await db.from('reviews').insert(row).abortSignal(AbortSignal.timeout(8000))).error; }
+      catch { failed = true; }
+    }
+    if (failed) {
+      button.disabled = false; button.textContent = 'জমা দিন';
+      $('#reviewError').textContent = 'জমা হয়নি। একটু পরে আবার চেষ্টা করুন।';
+      return;
+    }
+    f.outerHTML = '<p>ধন্যবাদ! আপনার রিভিউ পেয়েছি, অনুমোদনের পর সাইটে দেখা যাবে।</p>';
+  };
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-review]')) return openReviewForm();
+  const a = e.target.closest('a[data-nav]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  go(a.getAttribute('href'));
+});
+
 /* ---------- layers ---------- */
 function closeAll() {
   $('#modal').hidden = true;
@@ -264,15 +371,20 @@ const productURL = id => `${location.origin}/product/${encodeURIComponent(id)}`;
 
 /* ---------- route: /  এবং  /product/<id> ---------- */
 const onProductPath = () => /^\/product(\/|$)/.test(location.pathname);
+const onBlogPath = () => /^\/blog(\/|$)/.test(location.pathname);
+const onSubPath = () => /^\/(product|blog|review)(\/|$)/.test(location.pathname);
 const productId = () => { try { return decodeURIComponent(location.pathname.split('/')[2] || ''); } catch { return ''; } };
 
 function route() {
   const page = $('#productPage'), id = productId(), single = onProductPath() && !!id;
   page.hidden = !single;
-  $('#hero').hidden = onProductPath(); // /product/ — শুধু সব প্রোডাক্টের তালিকা
+  $('#hero').hidden = onProductPath() || onBlogPath(); // /product/ — শুধু সব প্রোডাক্টের তালিকা
+  $('#blogPage').hidden = !onBlogPath();
   layout();
   document.title = 'SIMORINA FASHION — লেডিস থ্রি-পিস';
   if (single) openProduct(id); else page.innerHTML = '';
+  if (onBlogPath()) renderBlogPage();
+  if (/^\/review\/?$/.test(location.pathname)) openReviewForm();
 }
 function go(path) {
   closeAll();
@@ -281,7 +393,7 @@ function go(path) {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 /* প্রোডাক্ট পেজ থেকে ক্যাটাগরি/সার্চ ব্যবহার করলে তালিকায় ফেরা */
-const leaveProduct = () => { if (onProductPath()) go('/'); };
+const leaveProduct = () => { if (onSubPath()) go('/'); };
 window.addEventListener('popstate', () => { closeAll(); route(); });
 async function shareProduct(p) {
   const url = productURL(p.id);
@@ -535,12 +647,12 @@ async function renderAdmin() {
   }
   const { data: isAdmin } = await db.rpc('is_admin');
   el.innerHTML = `<div class="head"><h2>Admin Panel</h2><button class="btn ghost" id="logout">Logout</button></div>
-    <div class="tabs"><button data-tab="products" class="${adminTab === 'products' ? 'on' : ''}">Products</button><button data-tab="orders" class="${adminTab === 'orders' ? 'on' : ''}">Orders</button><button data-tab="banners" class="${adminTab === 'banners' ? 'on' : ''}">Banners</button></div>
+    <div class="tabs"><button data-tab="products" class="${adminTab === 'products' ? 'on' : ''}">Products</button><button data-tab="orders" class="${adminTab === 'orders' ? 'on' : ''}">Orders</button><button data-tab="banners" class="${adminTab === 'banners' ? 'on' : ''}">Banners</button><button data-tab="reviews" class="${adminTab === 'reviews' ? 'on' : ''}">Reviews</button><button data-tab="blog" class="${adminTab === 'blog' ? 'on' : ''}">Blog</button></div>
     <div id="adminBody">লোড হচ্ছে...</div>`;
   $('#logout').onclick = async () => { await db.auth.signOut(); renderAdmin(); };
   $$('[data-tab]', el).forEach(b => (b.onclick = () => { adminTab = b.dataset.tab; renderAdmin(); }));
   if (!isAdmin) { $('#adminBody').innerHTML = '<p class="panel">এই অ্যাকাউন্টটি admin তালিকায় নেই। supabase.sql ফাইলের শেষ ধাপটি দেখুন।</p>'; return; }
-  if (adminTab === 'orders') adminOrders(); else if (adminTab === 'banners') adminBanners(); else adminProducts();
+  ({ orders: adminOrders, banners: adminBanners, reviews: adminReviews, blog: adminBlog }[adminTab] || adminProducts)();
 }
 
 const check = ({ error }) => { if (error) { toast(error.message); throw error; } };
@@ -565,6 +677,7 @@ async function adminOrders() {
       <ul style="padding-left:20px">${o.items.map(i => `<li>${esc(i.name)} — ${esc(i.size)}, ${esc(i.color)} × ${esc(i.qty)} (${tk(i.price)})</li>`).join('')}</ul>
       <div class="row"><b>Total: ${tk(o.total)}</b>
         <select data-status="${esc(o.id)}">${STATUSES.map(s => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+      <a class="link" target="_blank" rel="noopener" href="https://wa.me/88${esc(o.phone)}?text=${encodeURIComponent(reviewRequest(o.customer_name))}">WhatsApp-এ রিভিউ চান</a>
     </div>`).join('') || '<p class="panel">এখনো কোনো অর্ডার নেই।</p>';
   body.onchange = async e => {
     if (!e.target.dataset.status) return;
@@ -781,6 +894,102 @@ async function adminBanners(editId) {
   };
 }
 
+/* ---------- admin: reviews ---------- */
+const reviewLink = () => `${location.origin}/review`;
+const reviewRequest = name => `আসসালামু আলাইকুম ${name}, SIMORINA FASHION থেকে কেনাকাটার জন্য ধন্যবাদ। পণ্যটি কেমন লেগেছে? এখানে রিভিউ দিন: ${reviewLink()}`;
+
+async function adminReviews() {
+  const res = await db.from('reviews').select('*').order('created_at', { ascending: false }).limit(200);
+  check(res);
+  const rows = [...res.data].sort((a, b) => a.is_approved - b.is_approved);
+  const body = $('#adminBody');
+  body.innerHTML = `<div class="panel"><p>কাস্টমারকে এই লিংক পাঠান: <b>${esc(reviewLink())}</b></p><div class="chips"><button data-act="copy">লিংক কপি</button></div></div>` +
+    (rows.map(r => `<div class="panel" data-id="${esc(r.id)}">
+      <div class="row"><b>${esc(r.name)} ${r.role ? `<small>· ${esc(r.role)}</small>` : ''}</b><small>${r.is_approved ? '✅ দোকানে দেখাচ্ছে' : '⏳ অনুমোদনের অপেক্ষায়'}</small></div>
+      <div class="stars">${stars(r.rating)}</div>
+      <p>${esc(r.comment)}</p>
+      <div class="chips"><button data-act="approve">${r.is_approved ? 'লুকান' : 'অনুমোদন দিন'}</button><button data-act="delete">Delete</button></div>
+    </div>`).join('') || '<p class="panel">এখনো কোনো রিভিউ আসেনি।</p>');
+  body.onchange = null;
+  body.onclick = async e => {
+    const act = e.target.dataset.act;
+    if (!act) return;
+    if (act === 'copy') {
+      try { await navigator.clipboard.writeText(reviewLink()); toast('লিংক কপি হয়েছে ✓'); } catch { prompt('লিংকটি কপি করুন', reviewLink()); }
+      return;
+    }
+    const r = rows.find(x => x.id === e.target.closest('[data-id]').dataset.id);
+    if (act === 'delete') {
+      if (!confirmed(e.target)) return;
+      check(await db.from('reviews').delete().eq('id', r.id));
+    } else check(await db.from('reviews').update({ is_approved: !r.is_approved }).eq('id', r.id));
+    toast('সেভ হয়েছে');
+    adminReviews();
+  };
+}
+
+/* ---------- admin: blog ---------- */
+async function adminBlog(editId) {
+  const res = await db.from('blog_posts').select('*').order('created_at', { ascending: false });
+  check(res);
+  const rows = res.data, old = rows.find(x => x.id === editId);
+  const b = old || { title: '', body: '', image_url: '', is_published: true };
+  const body = $('#adminBody');
+  body.innerHTML = `<form class="panel form" id="blogForm">
+      <h3>${old ? 'ব্লগ এডিট' : 'নতুন ব্লগ'}</h3>
+      <label>শিরোনাম<input type="text" name="title" maxlength="160" value="${esc(b.title)}"></label>
+      <label>লেখা<textarea name="body" rows="10" maxlength="20000">${esc(b.body)}</textarea></label>
+      <label>ছবি (সর্বোচ্চ ৫ MB)${old?.image_url ? ' — না বদলালে আগেরটাই থাকবে' : ''}<input type="file" name="file" accept="image/jpeg,image/png,image/webp"></label>
+      <div class="checks"><label><input type="checkbox" name="is_published" ${b.is_published ? 'checked' : ''}>প্রকাশিত</label></div>
+      <p class="error" id="blogError" role="alert"></p>
+      <button class="btn">${old ? 'Save' : 'Publish'}</button>
+      ${old ? '<button type="button" class="btn ghost" data-act="cancel">বাতিল</button>' : ''}
+    </form>` + rows.map(r => `<div class="panel" data-id="${esc(r.id)}">
+      <div class="row"><b>${esc(r.title)}</b><small>${r.is_published ? '✅ প্রকাশিত' : 'খসড়া'}</small></div>
+      <div class="chips"><button data-act="edit">Edit</button><button data-act="delete">Delete</button></div>
+    </div>`).join('');
+
+  const form = $('#blogForm');
+  const removeImage = async url => {
+    const path = String(url).split('/product-images/')[1];
+    if (path) await db.storage.from('product-images').remove([path]);
+  };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(form), file = form.elements.file.files[0], button = $('button.btn', form);
+    const fail = msg => { $('#blogError').textContent = msg; button.disabled = false; button.textContent = old ? 'Save' : 'Publish'; };
+    const row = { title: fd.get('title').trim(), body: fd.get('body').trim(), image_url: b.image_url, is_published: fd.has('is_published') };
+    if (!row.title || !row.body) return fail('শিরোনাম আর লেখা দিন।');
+    if (file && file.size > 5 * 1024 * 1024) return fail('ছবি ৫ MB-এর কম হতে হবে।');
+    button.disabled = true; button.textContent = 'সেভ হচ্ছে...';
+    if (file) {
+      const path = `blog-${crypto.randomUUID()}.${file.name.split('.').pop().toLowerCase()}`;
+      const { error } = await db.storage.from('product-images').upload(path, file);
+      if (error) return fail(error.message);
+      row.image_url = db.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+    }
+    const table = db.from('blog_posts');
+    const { error } = old ? await table.update(row).eq('id', old.id) : await table.insert(row);
+    if (error) return fail(error.message);
+    if (old && old.image_url !== row.image_url) await removeImage(old.image_url);
+    toast('সেভ হয়েছে');
+    adminBlog();
+  };
+  body.onchange = null;
+  body.onclick = async e => {
+    const act = e.target.dataset.act;
+    if (!act) return;
+    if (act === 'cancel') return adminBlog();
+    const r = rows.find(x => x.id === e.target.closest('[data-id]').dataset.id);
+    if (act === 'edit') { await adminBlog(r.id); body.scrollIntoView(); return; }
+    if (!confirmed(e.target)) return;
+    check(await db.from('blog_posts').delete().eq('id', r.id));
+    await removeImage(r.image_url);
+    toast('ডিলিট হয়েছে');
+    adminBlog();
+  };
+}
+
 /* ---------- mobile bottom menu ---------- */
 function mobileAction(name) {
   if (name === 'cart') return openCart();
@@ -855,7 +1064,8 @@ window.addEventListener('hashchange', () => location.reload());
     $('#shop').hidden = true; $('#admin').hidden = false;
     return renderAdmin();
   }
-  if (onProductPath()) { $('#hero').hidden = true; $('#products').hidden = !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
+  if (onProductPath() || onBlogPath()) { $('#hero').hidden = true; $('#products').hidden = onBlogPath() || !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
+  loadCommunity();
   loadHero().then(renderHero);
   products = await loadProducts();
   syncCart(); renderSections(); renderGrid();

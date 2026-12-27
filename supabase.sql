@@ -148,3 +148,40 @@ create policy "admin deletes banner images" on storage.objects for delete to aut
 -- বর্তমান ব্যানারটাই প্রথম ব্যানার
 insert into public.hero_banners (eyebrow, headline, subheadline, cta_label, cta_link, image_url) values
 ('নতুন কালেকশন', E'উৎসবের সাজে\nমনের মতো থ্রি-পিস', 'এমব্রয়ডারি, প্রিন্ট আর পার্টি ওয়্যার — সারা বাংলাদেশে ডেলিভারি।', 'Shop Now · কেনাকাটা করুন', '#products', 'assets/images/products/pink-3.jpg');
+
+-- ===== Customer reviews ও Blog =====
+create table public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (char_length(btrim(name)) between 2 and 60),
+  role text not null default '' check (char_length(role) <= 60),
+  rating int not null check (rating between 1 and 5),
+  comment text not null check (char_length(btrim(comment)) between 5 and 600),
+  is_approved boolean not null default false,
+  created_at timestamptz not null default now()
+);
+alter table public.reviews enable row level security;
+create policy "read approved reviews" on public.reviews for select using (is_approved or public.is_admin());
+create policy "anyone sends a review" on public.reviews for insert to anon, authenticated with check (is_approved = false);
+create policy "admin updates reviews" on public.reviews for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "admin deletes reviews" on public.reviews for delete to authenticated using (public.is_admin());
+revoke all on public.reviews from anon, authenticated;
+grant select on public.reviews to anon, authenticated;
+grant insert (name, role, rating, comment) on public.reviews to anon, authenticated;
+grant update (is_approved), delete on public.reviews to authenticated;
+
+create table public.blog_posts (
+  id uuid primary key default gen_random_uuid(),
+  title text not null check (char_length(btrim(title)) between 1 and 160),
+  body text not null check (char_length(body) between 1 and 20000),
+  image_url text not null default '' check (image_url = '' or image_url ~ '^(https://|assets/)'),
+  is_published boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.blog_posts enable row level security;
+create policy "read published posts" on public.blog_posts for select using (is_published or public.is_admin());
+create policy "admin adds posts" on public.blog_posts for insert to authenticated with check (public.is_admin());
+create policy "admin updates posts" on public.blog_posts for update to authenticated using (public.is_admin()) with check (public.is_admin());
+create policy "admin deletes posts" on public.blog_posts for delete to authenticated using (public.is_admin());
+revoke all on public.blog_posts from anon, authenticated;
+grant select on public.blog_posts to anon, authenticated;
+grant insert, update, delete on public.blog_posts to authenticated;
