@@ -138,24 +138,47 @@ const heroHTML = (b, preview) => `
   </div>
   <div class="hero-img"><img src="${esc(b.image_url || FALLBACK_HERO.image_url)}" alt="${esc(b.headline)}"></div>`;
 
+const MAX_SLIDES = 5, SLIDE_MS = 4000;
+
 async function loadHero() {
   if (db) {
     try {
       const { data, error } = await db.from('hero_banners').select('*').eq('is_active', true)
-        .order('sort_order').order('created_at', { ascending: false }).limit(1).abortSignal(AbortSignal.timeout(8000));
+        .order('sort_order').order('created_at', { ascending: false }).limit(MAX_SLIDES).abortSignal(AbortSignal.timeout(8000));
       if (error) console.error(error);
-      else if (data[0]) return data[0];
+      else if (data.length) return data;
     } catch (e) { console.error(e); }
   }
-  return FALLBACK_HERO;
+  return [FALLBACK_HERO];
 }
 
-function renderHero(banner) {
+function renderHero(banners) {
   const el = $('#hero');
-  el.innerHTML = heroHTML(banner);
   el.removeAttribute('aria-busy');
-  const image = $('img', el);
-  image.onerror = () => { image.onerror = null; image.src = FALLBACK_HERO.image_url; };
+  el.className = 'wrap slider';
+  el.innerHTML = banners.map((b, i) => `<div class="hero slide${i ? '' : ' on'}">${heroHTML(b)}</div>`).join('') +
+    (banners.length > 1 ? `<div class="dots">${banners.map((_, i) => `<button class="${i ? '' : 'on'}" aria-label="ব্যানার ${i + 1}"></button>`).join('')}</div>` : '');
+  $$('img', el).forEach(image => (image.onerror = () => { image.onerror = null; image.src = FALLBACK_HERO.image_url; }));
+  if (banners.length < 2) return;
+
+  const slides = $$('.slide', el), dots = $$('.dots button', el);
+  let current = 0, timer;
+  const show = n => {
+    current = (n + slides.length) % slides.length;
+    slides.forEach((x, i) => x.classList.toggle('on', i === current));
+    dots.forEach((x, i) => x.classList.toggle('on', i === current));
+    clearInterval(timer);
+    timer = setInterval(() => show(current + 1), SLIDE_MS);
+  };
+  dots.forEach((dot, i) => (dot.onclick = () => show(i)));
+  /* মোবাইলে আঙুল দিয়ে ডানে-বামে টানলেও বদলাবে */
+  let startX = 0;
+  el.ontouchstart = e => (startX = e.touches[0].clientX);
+  el.ontouchend = e => {
+    const moved = e.changedTouches[0].clientX - startX;
+    if (Math.abs(moved) > 50) show(current + (moved < 0 ? 1 : -1));
+  };
+  show(0);
 }
 
 /* "party", "#eid", "Eid Collection", "?category=casual" — সবই ক্যাটাগরি ফিল্টারে যায় */
@@ -532,7 +555,7 @@ async function adminBanners(editId) {
   check(res);
   const rows = res.data, old = rows.find(b => b.id === editId);
   const b = old || { eyebrow: 'New Collection', headline: '', subheadline: '', cta_label: 'Shop Now', cta_link: '#products', image_url: '', is_active: true, sort_order: rows.length ? Math.min(...rows.map(x => x.sort_order)) - 1 : 0 };
-  const live = rows.find(x => x.is_active);
+  const live = rows.filter(x => x.is_active).slice(0, MAX_SLIDES);
   const body = $('#adminBody');
   const input = (name, label, extra = '') => `<label>${label}<input type="text" name="${name}" value="${esc(b[name])}" ${extra}></label>`;
 
@@ -556,11 +579,11 @@ async function adminBanners(editId) {
       ${old ? '<button type="button" class="btn ghost" data-act="cancel">বাতিল</button>' : ''}
     </form>
     <div class="panel table-wrap">
-      <p>দোকানে দেখাচ্ছে: <b>${live ? esc(live.headline) : 'ডিফল্ট ব্যানার (কোনো active ব্যানার নেই)'}</b></p>
+      <p>দোকানে দেখাচ্ছে: <b>${live.length ? `${live.length}টি ব্যানার, ৪ সেকেন্ড পর পর বদলায়` : 'ডিফল্ট ব্যানার (কোনো active ব্যানার নেই)'}</b></p>
       <table class="table"><thead><tr><th>ছবি</th><th>Headline</th><th>ক্রম</th><th>Active</th><th></th></tr></thead><tbody>${rows.map(r => `
         <tr data-id="${esc(r.id)}">
           <td><img src="${esc(r.image_url)}" alt=""></td>
-          <td>${esc(r.headline)}${r === live ? '<br><small>✅ দোকানে দেখাচ্ছে</small>' : ''}</td>
+          <td>${esc(r.headline)}${live.includes(r) ? '<br><small>✅ দোকানে দেখাচ্ছে</small>' : ''}</td>
           <td>${esc(r.sort_order)}</td>
           <td><input type="checkbox" data-active aria-label="Active" ${r.is_active ? 'checked' : ''}></td>
           <td><div class="chips"><button data-act="edit">Edit</button><button data-act="delete">Delete</button></div></td>
