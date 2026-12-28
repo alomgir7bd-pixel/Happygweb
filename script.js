@@ -24,7 +24,7 @@ const POLICIES = {
   faq: ['FAQs', '<b>কীভাবে অর্ডার করব?</b><br>প্রোডাক্ট কার্টে যোগ করে নাম, ফোন ও ঠিকানা দিন, তারপর WhatsApp-এ মেসেজটি Send করুন।<br><br><b>ডেলিভারি চার্জ কত?</b><br>ঢাকার ভেতরে ৳৮০, বাইরে ৳১৫০।<br><br><b>কত দিনে পাব?</b><br>সাধারণত ঢাকায় ১–৩ দিন, ঢাকার বাইরে ৩–৫ দিন।<br><br><b>পেমেন্ট কীভাবে করব?</b><br>অনলাইন পেমেন্ট আপাতত বন্ধ। বিস্তারিত WhatsApp-এ জেনে নিন।'],
   track: ['Track order', 'অর্ডারের অবস্থা জানতে আপনার অর্ডার আইডি (যেমন #ORD-AB12) WhatsApp-এ পাঠান।'],
   contact: ['Contact us', 'WhatsApp-এ মেসেজ করুন অথবা কল করুন।'],
-  privacy: ['Privacy policy', 'অর্ডার করার সময় দেওয়া আপনার নাম, ফোন নম্বর ও ঠিকানা আমাদের ডেটাবেসে (Supabase) সংরক্ষণ করা হয় এবং WhatsApp মেসেজে যুক্ত হয়। অর্ডার নিশ্চিত ও ডেলিভারি করতে এগুলো ব্যবহার করা হয়। রিভিউ দিলে আপনার নাম, পেশা, রেটিং ও মন্তব্য অনুমোদনের পর সাইটে সবাই দেখতে পাবেন। আপনার তথ্য মুছতে চাইলে আমাদের জানান।'],
+  privacy: ['Privacy policy', 'অর্ডার করার সময় দেওয়া আপনার নাম, ফোন নম্বর ও ঠিকানা আমাদের ডেটাবেসে (Supabase) সংরক্ষণ করা হয় এবং WhatsApp মেসেজে যুক্ত হয়। অর্ডার নিশ্চিত ও ডেলিভারি করতে এগুলো ব্যবহার করা হয়। অ্যাকাউন্ট খুললে আপনার নাম, ইমেইল, ফোন, ঠিকানা ও অর্ডারের ইতিহাস রাখা হয়; Google বা Facebook দিয়ে লগইন করলে তাদের থেকে শুধু নাম, ইমেইল ও প্রোফাইল ছবির লিংক আসে। রিভিউ দিলে আপনার নাম, পেশা, রেটিং ও মন্তব্য অনুমোদনের পর সাইটে সবাই দেখতে পাবেন। আপনার তথ্য মুছতে চাইলে আমাদের জানান।'],
   cookie: ['Cookie policy', 'আপনার কার্ট মনে রাখতে ব্রাউজারের লোকাল স্টোরেজ ব্যবহার করা হয়। সাইটে বিজ্ঞাপন ট্র্যাকার নেই। ফন্ট ও প্রয়োজনীয় লাইব্রেরি Google Fonts এবং jsDelivr থেকে লোড হয়।']
 };
 
@@ -74,7 +74,7 @@ function loadSupabase() {
   return new Promise(resolve => {
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-    s.onload = () => resolve(window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey));
+    s.onload = () => resolve(window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, { auth: { flowType: 'pkce' } }));
     s.onerror = () => resolve(null);
     document.head.append(s);
   });
@@ -94,11 +94,16 @@ function renderTabs() {
   $('#nav').innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<button data-cat="${k}" class="${view.category === k ? 'on' : ''}">${v}</button>`).join('');
 }
 
+const clearSearch = () => { view.q = $('#search').value = ''; };
+const pathCategory = () => {
+  const key = location.pathname.match(/^\/category\/([a-z]+)\/?$/)?.[1];
+  return Object.hasOwn(CATEGORIES, key || '') ? key : 'all';
+};
+
 function showCategory(category) {
-  Object.assign(view, { category, q: '' });
-  $('#search').value = '';
-  renderTabs(); renderGrid();
-  if (category === 'all') window.scrollTo({ top: 0 }); else $('#products').scrollIntoView();
+  clearSearch();
+  go(category === 'all' ? '/' : `/category/${category}`);
+  if (category !== 'all') $('#products').scrollIntoView();
 }
 
 /* হোমপেজের সেকশন: [ক্যাটাগরি, ছোট লেখা, বড় লেখা, ব্যাকগ্রাউন্ড] */
@@ -138,7 +143,7 @@ function renderSections() {
 
 /* হোমে সেকশন, আর ক্যাটাগরি/সার্চ/"/product/" হলে পুরো তালিকা */
 function layout() {
-  const single = onProductPath() && !!productId(), other = onBlogPath();
+  const single = onProductPath() && !!productId(), other = onBlogPath() || onAccountPath();
   const home = !onProductPath() && !other && view.category === 'all' && !view.q.trim();
   $('#sections').hidden = !home;
   $('#community').hidden = !home;
@@ -164,7 +169,9 @@ function renderGrid() {
         <h3>${esc(p.title)}</h3>
         ${priceHTML(p)}
         <button class="btn ghost" data-open="${esc(p.id)}">View Details</button>
-        <button class="btn" data-open="${esc(p.id)}" ${p.in_stock ? '' : 'disabled'}>Add to Cart</button>
+        ${!p.in_stock ? '<button class="btn" disabled>Out of Stock</button>'
+          : p.sizes.length === 1 && p.colors.length === 1 ? `<button class="btn" data-quick="${esc(p.id)}">Add to Cart</button>`
+          : `<button class="btn" data-open="${esc(p.id)}">Select Options</button>`}
       </div>
     </article>`).join('') || '<p class="empty">কোনো প্রোডাক্ট পাওয়া যায়নি।</p>';
 }
@@ -177,8 +184,8 @@ const FALLBACK_HERO = {
 };
 
 /* বড় লেখা ছবির ভেতরেই থাকে; ওপরে শুধু ছোট লেখা আর Shop Now */
-const heroHTML = (b, preview) => `
-  <img class="hero-bg" src="${esc(b.image_url || FALLBACK_HERO.image_url)}" alt="${esc(b.headline || 'SIMORINA FASHION')}">
+const heroHTML = (b, preview, later) => `
+  <img class="hero-bg" ${later ? 'data-src' : 'src'}="${esc(b.image_url || FALLBACK_HERO.image_url)}" alt="${esc(b.headline || 'SIMORINA FASHION')}">
   <div class="hero-over">
     ${b.subheadline ? `<p>${esc(b.subheadline)}</p>` : ''}
     <a href="#products" class="shop-now" ${preview ? '' : `data-cta="${esc(b.cta_link)}"`}>${esc(b.cta_label || 'Shop Now')} →</a>
@@ -202,7 +209,7 @@ function renderHero(banners) {
   const el = $('#hero');
   el.removeAttribute('aria-busy');
   el.className = 'wrap slider';
-  el.innerHTML = banners.map((b, i) => `<div class="hero slide${i ? '' : ' on'}">${heroHTML(b)}</div>`).join('') +
+  el.innerHTML = banners.map((b, i) => `<div class="hero slide${i ? '' : ' on'}">${heroHTML(b, false, i > 0)}</div>`).join('') +
     (banners.length > 1 ? `<div class="dots">${banners.map((_, i) => `<button class="${i ? '' : 'on'}" aria-label="ব্যানার ${i + 1}"></button>`).join('')}</div>` : '');
   $$('img', el).forEach(image => (image.onerror = () => { image.onerror = null; image.src = FALLBACK_HERO.image_url; }));
   if (banners.length < 2) return;
@@ -211,6 +218,11 @@ function renderHero(banners) {
   let current = 0, timer;
   const show = n => {
     current = (n + slides.length) % slides.length;
+    /* শুধু চলতি ও পরের ছবিটা নামে, সব একসাথে নয় */
+    [current, (current + 1) % slides.length].forEach(i => {
+      const image = $('img[data-src]', slides[i]);
+      if (image) { image.src = image.dataset.src; image.removeAttribute('data-src'); }
+    });
     slides.forEach((x, i) => x.classList.toggle('on', i === current));
     dots.forEach((x, i) => x.classList.toggle('on', i === current));
     clearInterval(timer);
@@ -238,7 +250,6 @@ function categoryFor(link) {
 
 function followLink(link) {
   const category = categoryFor(link);
-  leaveProduct();
   if (!category && /^https:\/\//i.test(link)) return void (location.href = link);
   if (category && category !== 'all') return showCategory(category);
   showCategory('all');
@@ -351,6 +362,138 @@ document.addEventListener('click', e => {
   go(a.getAttribute('href'));
 });
 
+/* ---------- customer account ---------- */
+let user = null, providers = {}, authMode = 'login', recovering = false;
+const PROVIDERS = { google: 'Google', facebook: 'Facebook' };
+
+async function startAccount() {
+  if (!db?.auth?.onAuthStateChange) return;
+  const problem = new URLSearchParams(location.search).get('error_description');
+  if (problem) toast(problem);
+  db.auth.onAuthStateChange((event, session) => {
+    const before = user?.id;
+    user = session?.user || null;
+    if (event === 'PASSWORD_RECOVERY') recovering = true;
+    if (event === 'SIGNED_OUT') form.name = form.phone = form.address = '';
+    // টোকেন রিফ্রেশে টাইপ করা ফর্ম যেন মুছে না যায়
+    if (onAccountPath() && (before !== user?.id || event === 'PASSWORD_RECOVERY')) setTimeout(renderAccount);
+  });
+  try { user = (await db.auth.getSession()).data.session?.user || null; } catch (e) { console.error(e); }
+  // Google/Facebook বাটন শুধু Supabase-এ চালু করা থাকলেই দেখায়
+  fetch(`${CONFIG.supabaseUrl}/auth/v1/settings?apikey=${CONFIG.supabaseAnonKey}`, { signal: AbortSignal.timeout(6000) })
+    .then(r => r.json()).then(s => { providers = s.external || {}; if (onAccountPath() && !user) renderAccount(); }).catch(() => {});
+}
+
+const authMessage = error => ({
+  invalid_credentials: 'ইমেইল বা পাসওয়ার্ড ভুল।',
+  email_not_confirmed: 'আগে ইমেইলে পাঠানো লিংকে চাপ দিয়ে অ্যাকাউন্ট কনফার্ম করুন।',
+  user_already_exists: 'এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন।',
+  weak_password: 'আরও শক্ত পাসওয়ার্ড দিন।',
+  email_address_not_authorized: 'এখন ইমেইল পাঠানো যাচ্ছে না। WhatsApp-এ আমাদের জানান।',
+  over_email_send_rate_limit: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার করুন।'
+}[error.code] || error.message);
+
+const helpHTML = () => `<div class="sheet"><a href="${esc($('#waFloat').href)}" target="_blank" rel="noopener">WhatsApp-এ মেসেজ করুন</a><a href="tel:${esc(CONFIG.phone)}">কল করুন: ${esc(CONFIG.phone)}</a></div>
+  <button class="link" data-policy="privacy">Privacy policy</button> <button class="link" data-policy="return">Return Policy</button>`;
+
+function renderAccount() {
+  const page = $('#accountPage');
+  document.title = 'আমার অ্যাকাউন্ট — SIMORINA FASHION';
+  if (!db?.auth?.onAuthStateChange) { page.innerHTML = `<div class="panel narrow"><p>এই মুহূর্তে অ্যাকাউন্ট ব্যবহার করা যাচ্ছে না।</p>${helpHTML()}</div>`; return; }
+  if (recovering) return renderNewPassword();
+  if (user) return renderProfile();
+
+  const signup = authMode === 'signup';
+  const social = Object.entries(PROVIDERS).filter(([k]) => providers[k]);
+  page.innerHTML = `<div class="panel narrow">
+    <div class="tabs"><button data-mode="login" class="${signup ? '' : 'on'}">লগইন</button><button data-mode="signup" class="${signup ? 'on' : ''}">রেজিস্ট্রেশন</button></div>
+    ${social.map(([k, v]) => `<button class="btn full social ${k}" data-oauth="${k}">${v} দিয়ে চালিয়ে যান</button>`).join('')}
+    ${social.length ? '<p class="or">অথবা ইমেইল দিয়ে</p>' : ''}
+    <form class="form" id="authForm" novalidate>
+      ${signup ? '<label>আপনার নাম<input type="text" name="name" maxlength="80" autocomplete="name"></label>' : ''}
+      <label>ইমেইল (Gmail ইত্যাদি)<input type="email" name="email" autocomplete="email" placeholder="you@gmail.com"></label>
+      <label>পাসওয়ার্ড<input type="password" name="password" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
+      <p class="error" id="authError" role="alert"></p>
+      <button class="btn full">${signup ? 'অ্যাকাউন্ট খুলুন' : 'লগইন করুন'}</button>
+    </form>
+    ${signup ? '' : '<button class="link" id="forgot">পাসওয়ার্ড ভুলে গেছেন?</button>'}
+    <p>অর্ডার করতে অ্যাকাউন্ট বাধ্যতামূলক নয়।</p>${helpHTML()}</div>`;
+
+  $$('[data-mode]', page).forEach(b => (b.onclick = () => { authMode = b.dataset.mode; renderAccount(); }));
+  $$('[data-oauth]', page).forEach(b => (b.onclick = async () => {
+    const { error } = await db.auth.signInWithOAuth({ provider: b.dataset.oauth, options: { redirectTo: `${location.origin}/account` } });
+    if (error) $('#authError').textContent = authMessage(error);
+  }));
+  const f = $('#authForm'), say = msg => ($('#authError').textContent = msg);
+  const values = () => Object.fromEntries(new FormData(f));
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const v = values(), email = v.email.trim(), button = $('button.btn', f);
+    if (signup && v.name.trim().length < 2) return say('আপনার নাম লিখুন।');
+    if (!/^\S+@\S+\.\S+$/.test(email)) return say('সঠিক ইমেইল দিন।');
+    if (v.password.length < (signup ? 8 : 1)) return say(signup ? 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।' : 'পাসওয়ার্ড দিন।');
+    button.disabled = true; say('');
+    const { data, error } = signup
+      ? await db.auth.signUp({ email, password: v.password, options: { data: { full_name: v.name.trim() }, emailRedirectTo: `${location.origin}/account` } })
+      : await db.auth.signInWithPassword({ email, password: v.password });
+    button.disabled = false;
+    if (error) return say(authMessage(error));
+    if (!data.session) { f.innerHTML = '<p>আপনার ইমেইলে একটি লিংক পাঠানো হয়েছে। লিংকে চাপ দিয়ে তারপর লগইন করুন।</p>'; return; }
+    user = data.session.user;
+    renderAccount();
+  };
+  const forgot = $('#forgot');
+  if (forgot) forgot.onclick = async () => {
+    const email = values().email.trim();
+    if (!email) return say('আগে উপরে আপনার ইমেইল লিখুন।');
+    const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/account` });
+    say(error ? authMessage(error) : 'পাসওয়ার্ড বদলানোর লিংক ইমেইলে পাঠানো হয়েছে।');
+  };
+}
+
+function renderNewPassword() {
+  $('#accountPage').innerHTML = `<form class="panel form narrow" id="newPass"><h2>নতুন পাসওয়ার্ড</h2>
+    <label>পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+    <p class="error" id="passError"></p><button class="btn">সেভ করুন</button></form>`;
+  $('#newPass').onsubmit = async e => {
+    e.preventDefault();
+    const { error } = await db.auth.updateUser({ password: new FormData(e.target).get('password') });
+    if (error) { $('#passError').textContent = authMessage(error); return; }
+    recovering = false; toast('পাসওয়ার্ড বদলেছে ✓'); renderAccount();
+  };
+}
+
+async function renderProfile() {
+  const page = $('#accountPage'), me = user.user_metadata || {};
+  page.innerHTML = `<div class="panel narrow"><h2>আমার অ্যাকাউন্ট</h2><p>${esc(user.email)}</p>
+      <form class="form" id="profileForm">
+        <label>নাম<input type="text" name="full_name" maxlength="80" value="${esc(me.full_name || me.name)}"></label>
+        <label>মোবাইল<input type="tel" name="phone" maxlength="20" value="${esc(me.phone)}"></label>
+        <label>ঠিকানা<textarea name="address" rows="3" maxlength="400">${esc(me.address)}</textarea></label>
+        <button class="btn">সেভ করুন</button>
+      </form>
+      <button class="btn ghost full" id="signOut">লগআউট</button>${helpHTML()}</div>
+    <div class="panel narrow"><h3>আমার অর্ডার</h3><div id="myOrders">লোড হচ্ছে...</div></div>`;
+  $('#profileForm').onsubmit = async e => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    const res = await db.auth.updateUser({ data });
+    if (res.error) return toast(authMessage(res.error));
+    user = res.data.user;
+    form.name = data.full_name; form.phone = data.phone; form.address = data.address;
+    toast('সেভ হয়েছে ✓');
+  };
+  $('#signOut').onclick = async () => { await db.auth.signOut(); user = null; form.name = form.phone = form.address = ''; renderAccount(); };
+  const { data, error } = await db.from('orders').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(50);
+  const box = $('#myOrders');
+  if (!box) return;
+  box.innerHTML = error ? 'অর্ডার আনা যায়নি।' : data.map(o => `<div class="my-order">
+      <div class="row"><b>${esc(o.order_code)}</b><span>${esc(o.status)}</span></div>
+      <small>${esc(postDate(o.created_at))} · ${o.items.map(i => `${esc(i.name)} × ${esc(i.qty)}`).join(', ')}</small>
+      <div class="row"><span>মোট</span><b>${tk(o.total)}</b></div>
+    </div>`).join('') || '<p>লগইন অবস্থায় করা অর্ডার এখানে দেখা যাবে।</p>';
+}
+
 /* ---------- layers ---------- */
 function closeAll() {
   $('#modal').hidden = true;
@@ -372,29 +515,35 @@ const productURL = id => `${location.origin}/product/${encodeURIComponent(id)}`;
 /* ---------- route: /  এবং  /product/<id> ---------- */
 const onProductPath = () => /^\/product(\/|$)/.test(location.pathname);
 const onBlogPath = () => /^\/blog(\/|$)/.test(location.pathname);
-const onSubPath = () => /^\/(product|blog|review)(\/|$)/.test(location.pathname);
+const onAccountPath = () => /^\/account\/?$/.test(location.pathname);
+const onSubPath = () => /^\/(product|blog|review|account|privacy)(\/|$)/.test(location.pathname);
 const productId = () => { try { return decodeURIComponent(location.pathname.split('/')[2] || ''); } catch { return ''; } };
 
 function route() {
   const page = $('#productPage'), id = productId(), single = onProductPath() && !!id;
+  view.category = pathCategory();
+  renderTabs(); renderGrid();
   page.hidden = !single;
-  $('#hero').hidden = onProductPath() || onBlogPath(); // /product/ — শুধু সব প্রোডাক্টের তালিকা
+  $('#accountPage').hidden = !onAccountPath();
+  $('#hero').hidden = onProductPath() || onBlogPath() || onAccountPath(); // /product/ — শুধু সব প্রোডাক্টের তালিকা
   $('#blogPage').hidden = !onBlogPath();
   layout();
   document.title = 'SIMORINA FASHION — লেডিস থ্রি-পিস';
   if (single) openProduct(id); else page.innerHTML = '';
   if (onBlogPath()) renderBlogPage();
+  if (onAccountPath()) renderAccount();
+  if (/^\/privacy\/?$/.test(location.pathname)) openPolicy('privacy');
   if (/^\/review\/?$/.test(location.pathname)) openReviewForm();
 }
 function go(path) {
   closeAll();
-  history.pushState(null, '', path);
+  if (location.pathname !== path) history.pushState(null, '', path);
   route();
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 /* প্রোডাক্ট পেজ থেকে ক্যাটাগরি/সার্চ ব্যবহার করলে তালিকায় ফেরা */
 const leaveProduct = () => { if (onSubPath()) go('/'); };
-window.addEventListener('popstate', () => { closeAll(); route(); });
+window.addEventListener('popstate', () => { closeAll(); clearSearch(); route(); });
 async function shareProduct(p) {
   const url = productURL(p.id);
   if (navigator.share) {
@@ -422,13 +571,13 @@ function relatedHTML(p) {
 function openProduct(id) {
   const page = $('#productPage');
   const p = products.find(x => String(x.id) === id);
-  if (!p) { page.innerHTML = '<p class="empty">প্রোডাক্টটি পাওয়া যায়নি। <a href="/">সব প্রোডাক্ট দেখুন</a></p>'; return; }
+  if (!p) { page.innerHTML = '<p class="empty">প্রোডাক্টটি পাওয়া যায়নি। <a href="/" data-nav>সব প্রোডাক্ট দেখুন</a></p>'; return; }
   document.title = `${p.title} — SIMORINA FASHION`;
   // একটি মাত্র অপশন থাকলে আগেই বেছে রাখা হয়, সাইজ কাস্টমারকে বাছতে হবে
   const sel = { size: p.sizes.length === 1 ? p.sizes[0] : '', color: p.colors.length === 1 ? p.colors[0] : '', qty: 1 };
   const chips = (key, values) => `<div class="chips">${values.map(v => `<button type="button" data-${key}="${esc(v)}" class="${sel[key] === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>`;
 
-  page.innerHTML = `<p class="crumbs"><a href="/">Home</a> › ${esc(p.title)}</p><div class="detail">
+  page.innerHTML = `<p class="crumbs"><a href="/" data-nav>Home</a> › ${esc(p.title)}</p><div class="detail">
     <div>
       <div class="zoom" id="zoom"><img src="${esc(p.images[0])}" alt="${esc(p.title)}">${typeBadge(p)}</div>
       <div class="thumbs">${p.images.map((s, i) => `<button data-thumb="${esc(s)}" class="${i ? '' : 'on'}"><img src="${esc(s)}" alt="ছবি ${i + 1}"></button>`).join('')}</div>
@@ -501,7 +650,7 @@ function saveCart() {
 function syncCart() {
   cart = cart.flatMap(i => {
     const p = products.find(x => x.id === i.product_id);
-    return p && p.in_stock && p.sizes.includes(i.size) ? [{ ...i, price: finalPrice(p), name: p.title }] : [];
+    return p && p.in_stock && p.sizes.includes(i.size) && p.colors.includes(i.color) ? [{ ...i, price: finalPrice(p), name: p.title, image: p.images[0] }] : [];
   });
   saveCart();
 }
@@ -556,7 +705,12 @@ function renderCart() {
   };
   f.onsubmit = e => { e.preventDefault(); placeOrder(); };
 }
-function openCart() { renderCart(); $('#drawer').classList.add('open'); showLayer(); }
+function openCart() {
+  const me = user?.user_metadata || {};
+  form.name ||= me.full_name || me.name || '';
+  form.phone ||= me.phone || '';
+  form.address ||= me.address || '';
+  renderCart(); $('#drawer').classList.add('open'); showLayer(); }
 
 /* ---------- order ---------- */
 const orderCode = () => '#ORD-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
@@ -615,11 +769,21 @@ async function placeOrder() {
       <h2>ধন্যবাদ!</h2>
       <p>আপনার অর্ডার আইডি <b>${order.order_code}</b></p>
       <p>অর্ডারটি নিশ্চিত করতে WhatsApp-এ মেসেজটি <b>Send</b> করুন।</p>
-      <a class="btn wa" href="${esc(url)}" target="_blank" rel="noopener">WhatsApp খুলুন</a>
+      <p id="waCount" role="status"></p>
+      <a class="btn wa" id="waOpen" href="${esc(url)}" target="_blank" rel="noopener">WhatsApp খুলুন</a>
       <button class="btn ghost" data-close>আরও কেনাকাটা করুন</button>
     </div>`;
-  // Facebook-এর ভেতরের ব্রাউজারে popup আটকে যায়, তাই একই ট্যাবে খোলা হয়
-  setTimeout(() => (location.href = url), 900);
+  // কাস্টমার অর্ডার আইডি দেখার সময় পান; তারপর একই ট্যাবে WhatsApp খোলে (Facebook-এর ভেতরের ব্রাউজারে popup আটকে যায়)
+  let left = 8;
+  const note = $('#waCount');
+  const tick = () => {
+    if (!note.isConnected || !$('#drawer').classList.contains('open')) return clearInterval(timer);
+    if (!left) { clearInterval(timer); location.href = url; return; }
+    note.textContent = `${left--} সেকেন্ড পরে WhatsApp নিজে থেকে খুলবে`;
+  };
+  const timer = setInterval(tick, 1000);
+  tick();
+  $('#waOpen').onclick = () => { clearInterval(timer); note.textContent = ''; };
 }
 
 /* ---------- admin ---------- */
@@ -686,6 +850,35 @@ async function adminOrders() {
   };
 }
 
+/* আপলোডের আগে ব্রাউজারেই ছবি ছোট করা (সর্বোচ্চ ১৬০০px, WebP) — সাইট দ্রুত খোলে */
+async function shrink(file, max = 1600) {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * scale), height: Math.round(bmp.height * scale) });
+    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(done => canvas.toBlob(done, 'image/webp', .82));
+    // যে ব্রাউজার WebP বানাতে পারে না, সেখানে আসল ফাইলই থাকে
+    if (blob?.type !== 'image/webp' || blob.size >= file.size) return file;
+    return new File([blob], 'image.webp', { type: 'image/webp' });
+  } catch { return file; }
+}
+const extension = file => ({ 'image/webp': 'webp', 'image/png': 'png' }[file.type] || 'jpg');
+
+async function uploadProductImages(files) {
+  const urls = [];
+  for (const original of files) {
+    const file = await shrink(original), path = `${crypto.randomUUID()}.${extension(file)}`;
+    check(await db.storage.from('product-images').upload(path, file));
+    urls.push(db.storage.from('product-images').getPublicUrl(path).data.publicUrl);
+  }
+  return urls;
+}
+async function removeProductImages(urls) {
+  const files = urls.filter(u => u.includes('/product-images/')).map(u => u.split('/product-images/')[1]);
+  if (files.length) await db.storage.from('product-images').remove(files);
+}
+
 const categoryChecks = selected => Object.entries(CATEGORIES).slice(1)
   .map(([k, v]) => `<label><input type="checkbox" name="categories" value="${k}" ${selected.includes(k) ? 'checked' : ''}>${v}</label>`).join('');
 
@@ -711,6 +904,13 @@ async function adminProducts() {
         <label>Discount price<input type="number" data-sale min="1" value="${esc(p.sale_price)}"></label>
       </div>
       <div class="checks" data-cats>${categoryChecks(p.categories)}</div>
+      <details class="form"><summary>নাম, রং, ফেব্রিক, ছবি এডিট</summary>
+        <label>নাম<input type="text" data-title value="${esc(p.title)}"></label>
+        <label>রং (কমা দিয়ে)<input type="text" data-colors value="${esc(p.colors.join(', '))}"></label>
+        <label>ফেব্রিক<input type="text" data-fabric value="${esc(p.fabric)}"></label>
+        <label>কাজের বিবরণ<textarea data-work rows="2">${esc(p.work)}</textarea></label>
+        <label>নতুন ছবি (দিলে আগের সব ছবি বদলে যাবে)<input type="file" data-photos accept="image/jpeg,image/png,image/webp" multiple></label>
+      </details>
       <div class="chips"><button data-act="save">Save</button><button data-act="stock">${p.in_stock ? '✅ In Stock' : '❌ Out of Stock'}</button><button data-act="delete">Delete</button></div>
     </div>`).join('');
 
@@ -730,12 +930,7 @@ async function adminProducts() {
     if (sale && sale >= price) return toast('Discount price অবশ্যই regular price-এর কম হতে হবে');
     btn.disabled = true; btn.textContent = 'আপলোড হচ্ছে...';
     try {
-      const images = [];
-      for (const file of fd.getAll('images')) {
-        const path = `${crypto.randomUUID()}.${file.name.split('.').pop().toLowerCase()}`;
-        check(await db.storage.from('product-images').upload(path, file));
-        images.push(db.storage.from('product-images').getPublicUrl(path).data.publicUrl);
-      }
+      const images = await uploadProductImages(fd.getAll('images'));
       check(await db.from('products').insert({
         title: fd.get('title'), price, sale_price: sale, fabric: fd.get('fabric'), work: fd.get('work'),
         colors: list(fd.get('colors')), sizes: fd.getAll('sizes'), categories: fd.getAll('categories'), images
@@ -759,8 +954,7 @@ async function adminProducts() {
     if (act === 'delete') {
       if (!confirmed(e.target)) return;
       check(await table.delete().eq('id', p.id));
-      const files = p.images.filter(u => u.includes('/product-images/')).map(u => u.split('/product-images/')[1]);
-      if (files.length) await db.storage.from('product-images').remove(files);
+      await removeProductImages(p.images);
     } else if (act === 'stock') {
       check(await table.update({ in_stock: !p.in_stock }).eq('id', p.id));
     } else {
@@ -769,7 +963,14 @@ async function adminProducts() {
       const categories = $$('[data-cats] input:checked', panel).map(c => c.value);
       const stitched = p.sizes.filter(x => x !== 'Unstitched');
       const sizes = categories.includes('unstitched') ? ['Unstitched'] : categories.includes('ready') ? (stitched.length ? stitched : STITCHED_SIZES) : p.sizes;
-      check(await table.update({ price, sale_price: sale, categories, sizes }).eq('id', p.id));
+      const title = $('[data-title]', panel).value.trim(), colors = list($('[data-colors]', panel).value);
+      if (!title || !colors.length) return toast('নাম আর অন্তত একটি রং দিন');
+      const changes = { price, sale_price: sale, categories, sizes, title, colors, fabric: $('[data-fabric]', panel).value.trim(), work: $('[data-work]', panel).value.trim() };
+      const photos = [...$('[data-photos]', panel).files];
+      e.target.disabled = true;
+      if (photos.length) changes.images = await uploadProductImages(photos);
+      check(await table.update(changes).eq('id', p.id));
+      if (changes.images) await removeProductImages(p.images);
     }
     toast('সেভ হয়েছে');
     adminProducts();
@@ -807,6 +1008,7 @@ async function adminBanners(editId) {
       <button class="btn">${old ? 'Save Banner' : 'Add Banner'}</button>
       ${old ? '<button type="button" class="btn ghost" data-act="cancel">বাতিল</button>' : ''}
     </form>
+    <div class="chips"><button data-act="optimize">ব্যানারের পুরনো ছবি ছোট করুন</button></div>
     <div class="panel table-wrap">
       <p>দোকানে দেখাচ্ছে: <b>${live.length ? `${live.length}টি ব্যানার, ৪ সেকেন্ড পর পর বদলায়` : 'ডিফল্ট ব্যানার (কোনো active ব্যানার নেই)'}</b></p>
       <table class="table"><thead><tr><th>ছবি</th><th>নাম</th><th>ক্রম</th><th>Active</th><th></th></tr></thead><tbody>${rows.map(r => `
@@ -846,14 +1048,16 @@ async function adminBanners(editId) {
 
   form.onsubmit = async e => {
     e.preventDefault();
-    const v = values(), file = form.elements.file.files[0], button = $('button.btn', form);
+    const v = values(), button = $('button.btn', form);
+    let file = form.elements.file.files[0];
     let url = v.image_url.trim();
     const fail = msg => { $('#bannerError').textContent = msg; button.disabled = false; button.textContent = old ? 'Save Banner' : 'Add Banner'; };
     if (!file && !/^(https:\/\/|assets\/)/.test(url)) return fail('ছবি আপলোড করুন, অথবা https:// দিয়ে শুরু URL দিন।');
     if (file && file.size > 5 * 1024 * 1024) return fail('ছবি ৫ MB-এর কম হতে হবে।');
     button.disabled = true; button.textContent = 'সেভ হচ্ছে...';
     if (file) {
-      const path = `${crypto.randomUUID()}.${file.name.split('.').pop().toLowerCase()}`;
+      file = await shrink(file);
+      const path = `${crypto.randomUUID()}.${extension(file)}`;
       const { error } = await db.storage.from('hero-banners').upload(path, file);
       if (error) return fail(error.message);
       url = db.storage.from('hero-banners').getPublicUrl(path).data.publicUrl;
@@ -882,6 +1086,7 @@ async function adminBanners(editId) {
     const act = e.target.dataset.act;
     if (!act) return;
     if (act === 'cancel') return adminBanners();
+    if (act === 'optimize') return optimizeBanners(rows, e.target);
     const r = rows.find(x => x.id === e.target.closest('[data-id]').dataset.id);
     if (act === 'edit') { await adminBanners(r.id); body.scrollIntoView(); toast('নিচের ফর্মে এডিট করে Save Banner চাপুন'); return; }
     if (!confirmed(e.target)) return;
@@ -892,6 +1097,27 @@ async function adminBanners(editId) {
     toast('ডিলিট হয়েছে');
     adminBanners();
   };
+}
+
+async function optimizeBanners(rows, button) {
+  button.disabled = true; button.textContent = 'কাজ চলছে...';
+  let done = 0;
+  for (const r of rows) {
+    const old = bannerFile(r.image_url);
+    if (!old || old.endsWith('.webp')) continue;
+    try {
+      const original = await (await fetch(r.image_url)).blob();
+      const file = await shrink(original);
+      if (file === original) continue;
+      const path = `${crypto.randomUUID()}.webp`;
+      check(await db.storage.from('hero-banners').upload(path, file));
+      check(await db.from('hero_banners').update({ image_url: db.storage.from('hero-banners').getPublicUrl(path).data.publicUrl }).eq('id', r.id));
+      if (!rows.some(x => x.id !== r.id && x.image_url === r.image_url)) await db.storage.from('hero-banners').remove([old]);
+      done++;
+    } catch (e) { console.error(e); }
+  }
+  toast(done ? `${done}টি ছবি ছোট হয়েছে` : 'ছোট করার মতো ছবি নেই');
+  adminBanners();
 }
 
 /* ---------- admin: reviews ---------- */
@@ -963,8 +1189,8 @@ async function adminBlog(editId) {
     if (file && file.size > 5 * 1024 * 1024) return fail('ছবি ৫ MB-এর কম হতে হবে।');
     button.disabled = true; button.textContent = 'সেভ হচ্ছে...';
     if (file) {
-      const path = `blog-${crypto.randomUUID()}.${file.name.split('.').pop().toLowerCase()}`;
-      const { error } = await db.storage.from('product-images').upload(path, file);
+      const small = await shrink(file), path = `blog-${crypto.randomUUID()}.${extension(small)}`;
+      const { error } = await db.storage.from('product-images').upload(path, small);
       if (error) return fail(error.message);
       row.image_url = db.storage.from('product-images').getPublicUrl(path).data.publicUrl;
     }
@@ -1000,15 +1226,12 @@ function mobileAction(name) {
     return renderGrid();
   }
   if (name === 'home') {
-    closeAll();
-    leaveProduct();
     $('.header').classList.remove('searching');
     return showCategory('all');
   }
   const policies = `<button class="link" data-policy="return">Return Policy · রিটার্ন</button><button class="link" data-policy="delivery">Delivery Policy · ডেলিভারি</button>`;
   if (name === 'menu') return openModal(`<h2>মেনু</h2><div class="sheet">${Object.entries(CATEGORIES).map(([k, v]) => `<button data-cat="${k}">${v}</button>`).join('')}</div>${policies}`);
-  openModal(`<h2>অ্যাকাউন্ট ও সহায়তা</h2><p>অর্ডার করতে অ্যাকাউন্ট লাগে না। অর্ডার বা পণ্য নিয়ে প্রশ্ন থাকলে জানান।</p>
-    <div class="sheet"><a href="${esc($('#waFloat').href)}" target="_blank" rel="noopener">WhatsApp-এ মেসেজ করুন</a><a href="tel:${esc(CONFIG.phone)}">কল করুন: ${esc(CONFIG.phone)}</a></div>${policies}`);
+  go('/account');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-mob]');
@@ -1017,13 +1240,15 @@ document.addEventListener('click', e => {
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-cat],[data-open],[data-close],[data-inc],[data-remove],[data-policy],[data-cta],#cartBtn,#overlay');
+  const t = e.target.closest('[data-cat],[data-open],[data-quick],[data-close],[data-inc],[data-remove],[data-policy],[data-cta],#cartBtn,#overlay');
   if (!t) return;
   const d = t.dataset;
   if (d.cat) {
-    closeAll();
-    leaveProduct();
     showCategory(d.cat);
+  } else if (d.quick) {
+    const p = products.find(x => String(x.id) === d.quick);
+    addToCart(p, { size: p.sizes[0], color: p.colors[0], qty: 1 });
+    toast('কার্টে যোগ হয়েছে ✓');
   } else if (d.open) go(`/product/${encodeURIComponent(d.open)}`);
   else if (t.id === 'cartBtn') openCart();
   else if (t.id === 'overlay' || 'close' in d) closeAll();
@@ -1032,14 +1257,16 @@ document.addEventListener('click', e => {
     i.qty = Math.min(20, Math.max(1, i.qty + Number(d.by)));
     saveCart(); renderCart();
   } else if (d.remove) { cart.splice(d.remove, 1); saveCart(); renderCart(); }
-  else if (d.policy) {
+  else if (d.policy) openPolicy(d.policy);
+  else if ('cta' in d) { e.preventDefault(); followLink(d.cta); }
+});
+function openPolicy(key) {
+    const d = { policy: key };
     const text = d.policy === 'track' ? 'আমার অর্ডারের অবস্থা জানতে চাই। অর্ডার আইডি: ' : 'আসসালামু আলাইকুম, SIMORINA FASHION সম্পর্কে জানতে চাই।';
     const actions = ['track', 'contact'].includes(d.policy)
       ? `<div class="sheet"><a href="https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">WhatsApp-এ মেসেজ করুন</a><a href="tel:${esc(CONFIG.phone)}">কল করুন: ${esc(CONFIG.phone)}</a></div>` : '';
     openModal(`<h2>${POLICIES[d.policy][0]}</h2><p>${POLICIES[d.policy][1]}</p>${actions}`);
-  }
-  else if ('cta' in d) { e.preventDefault(); followLink(d.cta); }
-});
+}
 document.addEventListener('keydown', e => e.key === 'Escape' && closeAll());
 $('#search').oninput = e => { view.q = e.target.value; if (view.q) leaveProduct(); renderGrid(); if (view.q) $('#products').scrollIntoView(); };
 document.addEventListener('click', e => {
@@ -1048,7 +1275,7 @@ document.addEventListener('click', e => {
   const row = $('.sec-row', arrow.closest('.sec'));
   row.scrollBy({ left: Number(arrow.dataset.slide) * row.clientWidth * .8, behavior: 'smooth' });
 });
-window.addEventListener('hashchange', () => location.reload());
+window.addEventListener('hashchange', e => { if ([e.oldURL, e.newURL].some(u => u.endsWith('#admin'))) location.reload(); });
 
 /* ---------- start ---------- */
 (async function init() {
@@ -1064,11 +1291,12 @@ window.addEventListener('hashchange', () => location.reload());
     $('#shop').hidden = true; $('#admin').hidden = false;
     return renderAdmin();
   }
-  if (onProductPath() || onBlogPath()) { $('#hero').hidden = true; $('#products').hidden = onBlogPath() || !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
+  if (onProductPath() || onBlogPath() || onAccountPath()) { $('#hero').hidden = true; $('#products').hidden = !onProductPath() || !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
+  await startAccount();
   loadCommunity();
   loadHero().then(renderHero);
   products = await loadProducts();
-  syncCart(); renderSections(); renderGrid();
+  syncCart(); renderSections();
   const old = new URLSearchParams(location.search).get('p'); // আগের ?p= লিংক
   if (old) history.replaceState(null, '', `/product/${encodeURIComponent(old)}`);
   route();

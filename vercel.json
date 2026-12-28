@@ -1,11 +1,16 @@
 {
+  "functions": { "api/page.js": { "includeFiles": "index.html" } },
   "rewrites": [
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/product", "destination": "/index.html" },
     { "source": "/product/", "destination": "/index.html" },
-    { "source": "/product/:id", "destination": "/index.html" },
+    { "source": "/product/:id", "destination": "/api/page?type=product&id=:id" },
     { "source": "/blog", "destination": "/index.html" },
-    { "source": "/blog/:id", "destination": "/index.html" },
-    { "source": "/review", "destination": "/index.html" }
+    { "source": "/blog/:id", "destination": "/api/page?type=blog&id=:id" },
+    { "source": "/category/:key", "destination": "/index.html" },
+    { "source": "/review", "destination": "/index.html" },
+    { "source": "/account", "destination": "/index.html" },
+    { "source": "/privacy", "destination": "/index.html" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
   ]
 }

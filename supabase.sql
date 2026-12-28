@@ -185,3 +185,9 @@ create policy "admin deletes posts" on public.blog_posts for delete to authentic
 revoke all on public.blog_posts from anon, authenticated;
 grant select on public.blog_posts to anon, authenticated;
 grant insert, update, delete on public.blog_posts to authenticated;
+
+-- ===== কাস্টমার অ্যাকাউন্ট: নিজের অর্ডার দেখা =====
+alter table public.orders add column if not exists user_id uuid default auth.uid() references auth.users(id) on delete set null;
+create index if not exists orders_user_id_idx on public.orders(user_id);
+create policy "customers read own orders" on public.orders for select to authenticated using (user_id = auth.uid());
+alter policy "anyone places orders" on public.orders with check (status = 'Pending' and (user_id is null or user_id = auth.uid()));

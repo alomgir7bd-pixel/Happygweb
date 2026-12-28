@@ -8,6 +8,10 @@
   <meta name="description" content="SIMORINA FASHION — ঢাকা থেকে লেডিস থ্রি-পিস। WhatsApp-এ অর্ডার করুন।">
   <meta property="og:title" content="SIMORINA FASHION">
   <meta property="og:description" content="লেডিস থ্রি-পিস — WhatsApp-এ অর্ডার করুন">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://happy-web-blush-two.vercel.app/">
+  <meta property="og:image" content="https://happy-web-blush-two.vercel.app/assets/images/products/pink-1.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="assets/images/brand/logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +23,7 @@
 <div id="shop">
   <header class="header">
     <div class="wrap header-row">
-      <a href="#" class="brand">
+      <a href="/" class="brand" data-nav>
         <img src="assets/images/brand/logo.png" alt="SIMORINA লোগো">
         <span>SIMORINA <small>FASHION</small></span>
       </a>
@@ -41,12 +45,7 @@
   <main>
     <div class="wrap product-page" id="productPage" hidden></div>
 
-    <section class="hero wrap" id="hero" aria-busy="true">
-      <div class="hero-text">
-        <span class="sk" style="width:35%"></span><span class="sk big"></span><span class="sk big" style="width:70%"></span><span class="sk"></span><span class="sk pill"></span>
-      </div>
-      <div class="hero-img"><span class="sk photo"></span></div>
-    </section>
+    <section class="hero wrap" id="hero" aria-busy="true"></section>
 
     <div id="sections" hidden></div>
 
@@ -57,6 +56,7 @@
 
     <div id="community" hidden></div>
     <div class="wrap blog-page" id="blogPage" hidden></div>
+    <div class="wrap account-page" id="accountPage" hidden></div>
   </main>
 
   <footer class="footer">
@@ -115,7 +115,6 @@
   </a>
 </div>
 
-<!-- Admin panel: yoursite.vercel.app/admin  অথবা  index.html#admin -->
 <div id="admin" class="admin wrap" hidden></div>
 
 <div class="overlay" id="overlay" hidden></div>
