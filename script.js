@@ -223,22 +223,42 @@ const heroHTML = (b, preview, later) => `
     <a href="#products" class="shop-now" ${preview ? '' : `data-cta="${esc(b.cta_link)}"`}>${esc(b.cta_label || 'Shop Now')} →</a>
   </div>`;
 
-const MAX_SLIDES = 5, SLIDE_MS = 4000;
+const MAX_SLIDES = 5, SLIDE_MS = 4000, BANNER_BYTES = 130 * 1024;
 
+const HERO_CACHE = 'simorinaHero';
+let heroTimer;
+
+/* Supabase লাইব্রেরির অপেক্ষা না করে সরাসরি REST API থেকে ব্যানার */
+async function fetchHero() {
+  if (!CONFIG.supabaseUrl) return null;
+  try {
+    const res = await fetch(`${CONFIG.supabaseUrl}/rest/v1/hero_banners?select=*&is_active=eq.true&order=sort_order.asc,created_at.desc&limit=${MAX_SLIDES}`,
+      { headers: { apikey: CONFIG.supabaseAnonKey }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(`ব্যানার ${res.status}`);
+    return await res.json();
+  } catch (e) { console.error(e); return null; }
+}
+
+/* আগের বারের ব্যানার সাথে সাথে দেখায়, বদলে থাকলে পরে নতুনটা বসায় */
 async function loadHero() {
-  if (db) {
-    try {
-      const { data, error } = await db.from('hero_banners').select('*').eq('is_active', true)
-        .order('sort_order').order('created_at', { ascending: false }).limit(MAX_SLIDES).abortSignal(AbortSignal.timeout(8000));
-      if (error) console.error(error);
-      else if (data.length) return data;
-    } catch (e) { console.error(e); }
-  }
-  return [FALLBACK_HERO];
+  let shown = null;
+  try {
+    const cached = JSON.parse(localStorage.getItem(HERO_CACHE));
+    if (Array.isArray(cached) && cached.length) { renderHero(cached); shown = JSON.stringify(cached); }
+  } catch {}
+  const fresh = await fetchHero();
+  if (!fresh) { if (!shown) renderHero([FALLBACK_HERO]); return; }
+  try {
+    if (fresh.length) localStorage.setItem(HERO_CACHE, JSON.stringify(fresh));
+    else localStorage.removeItem(HERO_CACHE);
+  } catch {}
+  if (JSON.stringify(fresh) !== shown) renderHero(fresh.length ? fresh : [FALLBACK_HERO]);
 }
 
 function renderHero(banners) {
   const el = $('#hero');
+  clearInterval(heroTimer);
+  el.ontouchstart = el.ontouchend = null;
   el.removeAttribute('aria-busy');
   el.className = 'wrap slider';
   el.innerHTML = banners.map((b, i) => `<div class="hero slide${i ? '' : ' on'}">${heroHTML(b, false, i > 0)}</div>`).join('') +
@@ -247,7 +267,7 @@ function renderHero(banners) {
   if (banners.length < 2) return;
 
   const slides = $$('.slide', el), dots = $$('.dots button', el);
-  let current = 0, timer;
+  let current = 0;
   const show = n => {
     const previous = current;
     current = (n + slides.length) % slides.length;
@@ -262,8 +282,8 @@ function renderHero(banners) {
       if (current !== previous) x.classList.toggle('pulse', i === current);
     });
     dots.forEach((x, i) => x.classList.toggle('on', i === current));
-    clearInterval(timer);
-    timer = setInterval(() => show(current + 1), SLIDE_MS);
+    clearInterval(heroTimer);
+    heroTimer = setInterval(() => show(current + 1), SLIDE_MS);
   };
   dots.forEach((dot, i) => (dot.onclick = () => show(i)));
   /* মোবাইলে আঙুল দিয়ে ডানে-বামে টানলেও বদলাবে */
@@ -1001,13 +1021,18 @@ async function adminOrders() {
 }
 
 /* আপলোডের আগে ব্রাউজারেই ছবি ছোট করা (সর্বোচ্চ ১৬০০px, WebP) — সাইট দ্রুত খোলে */
-async function shrink(file, max = 1600) {
+async function shrink(file, max = 1600, target = Infinity) {
   try {
     const bmp = await createImageBitmap(file);
     const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * scale), height: Math.round(bmp.height * scale) });
     canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise(done => canvas.toBlob(done, 'image/webp', .82));
+    let blob;
+    // টার্গেট সাইজে না পৌঁছানো পর্যন্ত মান একটু করে কমে (০.৬-এর নিচে নয়)
+    for (const quality of [.82, .72, .6]) {
+      blob = await new Promise(done => canvas.toBlob(done, 'image/webp', quality));
+      if (!blob || blob.size <= target) break;
+    }
     // যে ব্রাউজার WebP বানাতে পারে না, সেখানে আসল ফাইলই থাকে
     if (blob?.type !== 'image/webp' || blob.size >= file.size) return file;
     return new File([blob], 'image.webp', { type: 'image/webp' });
@@ -1220,9 +1245,9 @@ async function adminBanners(editId) {
     if (file && file.size > 5 * 1024 * 1024) return fail('ছবি ৫ MB-এর কম হতে হবে।');
     button.disabled = true; button.textContent = 'সেভ হচ্ছে...';
     if (file) {
-      file = await shrink(file);
+      file = await shrink(file, 1600, BANNER_BYTES);
       const path = `${crypto.randomUUID()}.${extension(file)}`;
-      const { error } = await db.storage.from('hero-banners').upload(path, file);
+      const { error } = await db.storage.from('hero-banners').upload(path, file, { cacheControl: '31536000' });
       if (error) return fail(error.message);
       url = db.storage.from('hero-banners').getPublicUrl(path).data.publicUrl;
     }
@@ -1268,13 +1293,15 @@ async function optimizeBanners(rows, button) {
   let done = 0;
   for (const r of rows) {
     const old = bannerFile(r.image_url);
-    if (!old || old.endsWith('.webp')) continue;
+    if (!old) continue;
     try {
       const original = await (await fetch(r.image_url)).blob();
-      const file = await shrink(original);
-      if (file === original) continue;
+      if (old.endsWith('.webp') && original.size <= BANNER_BYTES) continue;
+      const file = await shrink(original, 1600, BANNER_BYTES);
+      // সামান্য কমলে নতুন করে আপলোডের দরকার নেই
+      if (file === original || file.size > original.size * .9) continue;
       const path = `${crypto.randomUUID()}.webp`;
-      check(await db.storage.from('hero-banners').upload(path, file));
+      check(await db.storage.from('hero-banners').upload(path, file, { cacheControl: '31536000' }));
       check(await db.from('hero_banners').update({ image_url: db.storage.from('hero-banners').getPublicUrl(path).data.publicUrl }).eq('id', r.id));
       if (!rows.some(x => x.id !== r.id && x.image_url === r.image_url)) await db.storage.from('hero-banners').remove([old]);
       done++;
@@ -1451,16 +1478,18 @@ window.addEventListener('hashchange', e => { if ([e.oldURL, e.newURL].some(u => 
   $('#igLink').href = CONFIG.instagram;
   $('#contactInfo').innerHTML = ['SIMORINA FASHION — লেডিস থ্রি-পিস', CONFIG.email, `Call us: ${CONFIG.phone}`, CONFIG.address].filter(Boolean).map(esc).join('<br>');
   renderTabs(); saveCart();
+  if (!isAdminRoute()) {
+    if (onProductPath() || onBlogPath() || onAccountPath()) { $('#hero').hidden = true; $('#products').hidden = !onProductPath() || !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
+    loadHero(); // ব্যানার সবার আগে
+  }
   db = await loadSupabase();
   if (isAdminRoute()) {
     $('#shop').hidden = true; $('#admin').hidden = false;
     return renderAdmin();
   }
-  if (onProductPath() || onBlogPath() || onAccountPath()) { $('#hero').hidden = true; $('#products').hidden = !onProductPath() || !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
   await startAccount();
   checkFreeDelivery();
   loadCommunity();
-  loadHero().then(renderHero);
   products = await loadProducts();
   syncCart(); renderSections();
   const old = new URLSearchParams(location.search).get('p'); // আগের ?p= লিংক
