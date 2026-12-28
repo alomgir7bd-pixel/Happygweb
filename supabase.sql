@@ -191,3 +191,18 @@ alter table public.orders add column if not exists user_id uuid default auth.uid
 create index if not exists orders_user_id_idx on public.orders(user_id);
 create policy "customers read own orders" on public.orders for select to authenticated using (user_id = auth.uid());
 alter policy "anyone places orders" on public.orders with check (status = 'Pending' and (user_id is null or user_id = auth.uid()));
+
+-- ===== লগইন করা কাস্টমারের প্রথম অর্ডারে ফ্রি ডেলিভারি =====
+do $mig$
+declare def text := pg_get_functiondef('public.price_order'::regproc); marker text := 'new.total := sum + new.delivery_charge;';
+begin
+  if position(marker in def) = 0 then raise exception 'marker not found'; end if;
+  execute replace(def, marker, $add$new.user_id := auth.uid();
+  if new.user_id is not null and not exists (
+    select 1 from public.orders o where o.status <> 'Cancelled'
+      and (o.user_id = new.user_id or right(regexp_replace(o.phone, '\D', '', 'g'), 11) = right(regexp_replace(new.phone, '\D', '', 'g'), 11))
+  ) then
+    new.delivery_charge := 0;
+  end if;
+  new.total := sum + new.delivery_charge;$add$);
+end $mig$;

@@ -199,7 +199,7 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
 .hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%}
 .hero-over{position:absolute;left:4.5%;bottom:9%;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .hero-over p{margin:0;font:italic 400 clamp(11px,1.6vw,18px) Roboto,sans-serif;color:#d9b45c;text-shadow:0 1px 4px rgba(0,0,0,.6)}
-.shop-now{background:#fff;color:#111;font:700 clamp(10px,1.2vw,15px) Roboto,sans-serif;text-transform:uppercase;text-decoration:none;border-radius:99px;padding:clamp(6px,1vw,13px) clamp(14px,2.3vw,28px);box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.shop-now{background:var(--rose);color:#fff;font:700 clamp(10px,1.2vw,15px) Roboto,sans-serif;text-transform:uppercase;text-decoration:none;border-radius:99px;padding:clamp(6px,1vw,13px) clamp(14px,2.3vw,28px);box-shadow:0 2px 8px rgba(0,0,0,.2)}
 
 /* ---------- হোমপেজের সেকশন ---------- */
 .sec{padding:34px 0 26px;font-family:Roboto,'Hind Siliguri',sans-serif}
@@ -280,3 +280,33 @@ details.form summary{cursor:pointer;font-weight:600;padding:6px 0}
 /* admin banner প্রিভিউ */
 .admin .hero.preview{margin:0 0 12px;max-width:720px}
 .account-page .link{background:none;border:0;color:var(--rose);text-decoration:underline;padding:8px 8px 0 0;font-size:14px}
+
+/* ব্যানার লোড হওয়ার সময় হালকা পালস */
+.hero.wrap[aria-busy]{animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{background:var(--blush)}}
+
+.free-note{margin:0;color:var(--rose);font-weight:600;font-size:14px}
+.free-note:empty{display:none}
+.pager{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
+.pager button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px}
+.pager button:disabled{opacity:.4}
+.slip-all{margin-bottom:12px}
+
+/* ---------- কুরিয়ার স্লিপ (৪×৪ ইঞ্চি) ---------- */
+#printArea{display:none}
+@media print{
+  body{padding:0!important;margin:0;background:#fff}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block}
+  .slip{width:4in;height:3.98in;box-sizing:border-box;padding:.14in;overflow:hidden;display:flex;flex-direction:column;gap:5px;color:#000;font:11px/1.35 Inter,'Hind Siliguri',sans-serif;break-after:page;overflow-wrap:anywhere}
+  .slip:last-child{break-after:auto}
+  .slip header,.slip-row,.slip footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .slip header{border-bottom:2px solid #000;padding-bottom:4px;font-size:13px}
+  .slip-to{border:1.5px solid #000;border-radius:6px;padding:5px 8px;display:flex;flex-direction:column}
+  .slip-to b{font-size:14px}
+  .slip-to strong{font-size:18px;letter-spacing:.04em}
+  .slip-to p{margin:2px 0;font-size:12px}
+  .slip ul{margin:0;padding-left:16px;font-size:10px;flex:1;min-height:0;overflow:hidden}
+  .slip footer{border-top:2px solid #000;padding-top:5px}
+  .slip footer b{font-size:18px}
+}
