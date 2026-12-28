@@ -102,6 +102,7 @@ const pathCategory = () => {
 
 function showCategory(category) {
   clearSearch();
+  resetFilters();
   go(category === 'all' ? '/' : `/category/${category}`);
   if (category !== 'all') $('#products').scrollIntoView();
 }
@@ -150,11 +151,42 @@ function layout() {
   $('#products').hidden = single || home || other;
 }
 
+/* ---------- বাম পাশের ফিল্টার ---------- */
+const filters = { stock: false, sale: false, min: '', max: '', sort: '' };
+const resetFilters = () => { Object.assign(filters, { stock: false, sale: false, min: '', max: '', sort: '' }); $('#sort').value = ''; };
+const onSale = p => p.sale_price != null && p.sale_price < p.price;
+
+function renderFilters() {
+  const box = (name, label) => `<label><input type="checkbox" data-f="${name}" ${filters[name] ? 'checked' : ''}>${label}</label>`;
+  const links = Object.entries(CATEGORIES).map(([k, v]) =>
+    `<a href="${k === 'all' ? '/product/' : `/category/${k}`}" data-nav class="${view.category === k ? 'on' : ''}">${k === 'all' ? 'All products' : v}</a>`).join('');
+  $('#filters').innerHTML = `
+    <div class="f-box"><h3>Availability</h3>${box('stock', 'In stock')}${box('sale', 'On discount')}</div>
+    <div class="f-box"><h3>Category</h3>${links}</div>
+    <form class="f-box" id="priceForm"><h3>Price (৳)</h3>
+      <div class="f-price"><input type="number" min="0" name="min" placeholder="0" value="${esc(filters.min)}" aria-label="সর্বনিম্ন দাম"><span>to</span>
+      <input type="number" min="0" name="max" placeholder="${Math.max(0, ...products.map(finalPrice))}" value="${esc(filters.max)}" aria-label="সর্বোচ্চ দাম"></div>
+      <button class="btn full">Apply</button>
+    </form>`;
+  $$('[data-f]', $('#filters')).forEach(c => (c.onchange = () => { filters[c.dataset.f] = c.checked; renderGrid(); }));
+  $('#priceForm').onsubmit = e => {
+    e.preventDefault();
+    Object.assign(filters, Object.fromEntries(new FormData(e.target)));
+    renderGrid();
+  };
+}
+$('#sort').onchange = e => { filters.sort = e.target.value; renderGrid(); };
+
 function renderGrid() {
   const q = view.q.trim().toLowerCase();
   const items = products.filter(p =>
     (view.category === 'all' || p.categories.includes(view.category)) &&
-    (!q || [p.title, p.fabric, p.work, ...p.colors].join(' ').toLowerCase().includes(q)));
+    (!q || [p.title, p.fabric, p.work, ...p.colors].join(' ').toLowerCase().includes(q)) &&
+    (!filters.stock || p.in_stock) && (!filters.sale || onSale(p)) &&
+    (filters.min === '' || finalPrice(p) >= Number(filters.min)) &&
+    (filters.max === '' || finalPrice(p) <= Number(filters.max)));
+  if (filters.sort) items.sort((a, b) => (finalPrice(a) - finalPrice(b)) * (filters.sort === 'low' ? 1 : -1));
+  renderFilters();
   $('#listTitle').textContent = q ? 'Search' : view.category === 'all' ? 'All Products' : CATEGORIES[view.category];
   layout();
 
@@ -185,7 +217,7 @@ const FALLBACK_HERO = {
 
 /* বড় লেখা ছবির ভেতরেই থাকে; ওপরে শুধু ছোট লেখা আর Shop Now */
 const heroHTML = (b, preview, later) => `
-  <img class="hero-bg" ${later ? 'data-src' : 'src'}="${esc(b.image_url || FALLBACK_HERO.image_url)}" alt="${esc(b.headline || 'SIMORINA FASHION')}">
+  <img class="hero-bg" ${later ? 'data-src' : 'fetchpriority="high" src'}="${esc(b.image_url || FALLBACK_HERO.image_url)}" alt="${esc(b.headline || 'SIMORINA FASHION')}">
   <div class="hero-over">
     ${b.subheadline ? `<p>${esc(b.subheadline)}</p>` : ''}
     <a href="#products" class="shop-now" ${preview ? '' : `data-cta="${esc(b.cta_link)}"`}>${esc(b.cta_label || 'Shop Now')} →</a>
@@ -217,13 +249,18 @@ function renderHero(banners) {
   const slides = $$('.slide', el), dots = $$('.dots button', el);
   let current = 0, timer;
   const show = n => {
+    const previous = current;
     current = (n + slides.length) % slides.length;
     /* শুধু চলতি ও পরের ছবিটা নামে, সব একসাথে নয় */
     [current, (current + 1) % slides.length].forEach(i => {
       const image = $('img[data-src]', slides[i]);
       if (image) { image.src = image.dataset.src; image.removeAttribute('data-src'); }
     });
-    slides.forEach((x, i) => x.classList.toggle('on', i === current));
+    slides.forEach((x, i) => {
+      x.classList.toggle('on', i === current);
+      /* পালস শুধু বদলে আসা ব্যানারে; পেজ খোলার প্রথম ব্যানারে নয় */
+      if (current !== previous) x.classList.toggle('pulse', i === current);
+    });
     dots.forEach((x, i) => x.classList.toggle('on', i === current));
     clearInterval(timer);
     timer = setInterval(() => show(current + 1), SLIDE_MS);
@@ -319,7 +356,23 @@ function renderBlogPage() {
   </article>`;
 }
 
-function openReviewForm() {
+async function loadProductReviews(id) {
+  let rows = [];
+  if (db) {
+    const res = await db.from('reviews').select('*').eq('is_approved', true).eq('product_id', id).order('created_at', { ascending: false }).limit(30);
+    if (res.error) console.error(res.error); else rows = res.data;
+  }
+  const box = $('#productReviews');
+  if (!box || productId() !== String(id)) return; // কাস্টমার অন্য পাতায় চলে গেছেন
+  $('#reviewCount').textContent = rows.length;
+  box.innerHTML = rows.map(r => `<div class="p-review">
+      <div class="stars">${stars(r.rating)}</div>
+      <p class="long">${esc(r.comment)}</p>
+      <small>${esc(r.name)}${r.role ? ` · ${esc(r.role)}` : ''} · ${esc(postDate(r.created_at))}</small>
+    </div>`).join('') || '<p>এই প্রোডাক্টে এখনো কোনো রিভিউ নেই।</p>';
+}
+
+function openReviewForm(forProduct) {
   openModal(`<h2>রিভিউ দিন</h2>
     <form class="form" id="reviewForm" novalidate>
       <label>আপনার নাম<input type="text" name="name" maxlength="60" autocomplete="name"></label>
@@ -337,6 +390,7 @@ function openReviewForm() {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(f)), button = $('button.btn', f);
     const row = { name: v.name.trim(), role: v.role.trim(), rating: Number(v.rating), comment: v.comment.trim() };
+    if (forProduct) row.product_id = forProduct;
     const error = row.name.length < 2 ? 'আপনার নাম লিখুন।' : !row.rating ? 'তারায় চাপ দিয়ে রেটিং দিন।' : row.comment.length < 5 ? 'আপনার মতামত লিখুন।' : '';
     $('#reviewError').textContent = error;
     if (error) return;
@@ -355,7 +409,8 @@ function openReviewForm() {
   };
 }
 document.addEventListener('click', e => {
-  if (e.target.closest('[data-review]')) return openReviewForm();
+  const reviewButton = e.target.closest('[data-review]');
+  if (reviewButton) return openReviewForm(reviewButton.dataset.review);
   const a = e.target.closest('a[data-nav]');
   if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
   e.preventDefault();
@@ -375,6 +430,7 @@ async function startAccount() {
     user = session?.user || null;
     if (event === 'PASSWORD_RECOVERY') recovering = true;
     if (event === 'SIGNED_OUT') form.name = form.phone = form.address = '';
+    if (before !== user?.id) setTimeout(checkFreeDelivery);
     // টোকেন রিফ্রেশে টাইপ করা ফর্ম যেন মুছে না যায়
     if (onAccountPath() && (before !== user?.id || event === 'PASSWORD_RECOVERY')) setTimeout(renderAccount);
   });
@@ -530,6 +586,7 @@ function route() {
   layout();
   document.title = 'SIMORINA FASHION — লেডিস থ্রি-পিস';
   if (single) openProduct(id); else page.innerHTML = '';
+  renderPromo();
   if (onBlogPath()) renderBlogPage();
   if (onAccountPath()) renderAccount();
   if (/^\/privacy\/?$/.test(location.pathname)) openPolicy('privacy');
@@ -587,19 +644,34 @@ function openProduct(id) {
       <h2>${esc(p.title)}</h2>
       <button type="button" class="share" data-share><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>
       ${priceHTML(p)}
-      <dl>
-        <dt>ফেব্রিক</dt><dd>${esc(p.fabric)}</dd>
-        <dt>কাজ</dt><dd>${esc(p.work)}</dd>
-        <dt>স্টক</dt><dd>${p.in_stock ? '✅ In Stock' : '❌ Out of Stock'}</dd>
-      </dl>
+      <p>${p.in_stock ? '✅ In Stock' : '❌ Out of Stock'}</p>
       <div><b>Size</b>${chips('size', p.sizes)}</div>
       <div><b>Color</b>${chips('color', p.colors)}</div>
       <div class="row" style="justify-content:flex-start"><b>Qty</b><span class="qty"><button data-q="-1">−</button><span id="q">1</span><button data-q="1">+</button></span></div>
       <p class="error" id="pickError"></p>
       <button class="btn ghost full" data-add ${p.in_stock ? '' : 'disabled'}>Add to Cart</button>
       <button class="btn full" data-buy ${p.in_stock ? '' : 'disabled'}>Buy Now</button>
+      <p class="free-note" data-free-note>${freeNote()}</p>
+      <details class="acc" open><summary>প্রোডাক্ট ডিটেইলস</summary>
+        <dl>
+          ${[['ধরন', typeOf(p)], ['ফেব্রিক', p.fabric], ['কাজ', p.work], ['রং', p.colors.join(', ')], ['সাইজ', p.sizes.join(', ')]]
+            .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}
+        </dl>
+        ${p.details ? `<p class="long">${esc(p.details)}</p>` : ''}
+      </details>
+      <details class="acc"><summary>ডিসক্লেইমার</summary>
+        <ul>
+          <li>আলো ও স্ক্রিনের সেটিংয়ের কারণে পণ্যের রং সামান্য ভিন্ন দেখাতে পারে।</li>
+          <li>কাজ ও প্রিন্টের অবস্থান প্রতিটি পিসে সামান্য আলাদা হতে পারে।</li>
+        </ul>
+      </details>
+      <details class="acc"><summary>User Reviews <span id="reviewCount">0</span></summary>
+        <div id="productReviews">লোড হচ্ছে...</div>
+        <button type="button" class="btn ghost" data-review="${esc(p.id)}">রিভিউ দিন</button>
+      </details>
     </div>
   </div>${relatedHTML(p)}`;
+  loadProductReviews(p.id);
 
   const zoom = $('#zoom'), big = $('img', zoom);
   const move = e => {
@@ -660,15 +732,23 @@ let freeDelivery = false;
 const feeText = fee => fee ? tk(fee) : 'ফ্রি 🎉';
 
 /* লগইন করা কাস্টমারের প্রথম অর্ডারে ডেলিভারি ফ্রি। চূড়ান্ত হিসাব ডেটাবেসই করে। */
+function renderPromo() {
+  const promo = $('#promo');
+  // অ্যাডমিন, ব্লগ ও অ্যাকাউন্ট পাতায় দরকার নেই
+  promo.hidden = !!productId() || onBlogPath() || onAccountPath() || (!!user && !freeDelivery);
+  promo.textContent = user ? '🎉 আপনার প্রথম অর্ডারে ডেলিভারি চার্জ ফ্রি!' : '🎉 প্রথমবার রেজিস্ট্রেশন / লগইন করে অর্ডার করলে ডেলিভারি ফ্রি →';
+  $$('[data-free-note]').forEach(el => (el.innerHTML = freeNote()));
+}
+
 async function checkFreeDelivery() {
   let free = false;
   if (db && user) {
     const { data, error } = await db.from('orders').select('status').eq('user_id', user.id);
     free = !error && !data.some(o => o.status !== 'Cancelled');
   }
-  if (free === freeDelivery) return;
   freeDelivery = free;
-  if ($('#totals')) { $('#totals').innerHTML = totalsHTML(); $('#freeNote').innerHTML = freeNote(); }
+  if ($('#totals')) $('#totals').innerHTML = totalsHTML();
+  renderPromo();
 }
 const freeNote = () => freeDelivery ? '🎉 আপনার প্রথম অর্ডারে ডেলিভারি চার্জ ফ্রি'
   : user ? '' : '<a href="/account" data-nav>অ্যাকাউন্টে লগইন করুন</a> — প্রথম অর্ডারে ডেলিভারি চার্জ ফ্রি';
@@ -710,7 +790,7 @@ function renderCart() {
       <fieldset><legend>Delivery Area</legend>
         ${Object.entries(DELIVERY).map(([k, v]) => `<label><input type="radio" name="area" value="${k}" ${form.area === k ? 'checked' : ''}> ${v.label}: ${tk(v.fee)}</label>`).join('')}
       </fieldset>
-      <p class="free-note" id="freeNote">${freeNote()}</p>
+      <p class="free-note" id="freeNote" data-free-note>${freeNote()}</p>
       <div class="totals" id="totals">${totalsHTML()}</div>
       <p class="error" id="formError" role="alert"></p>
       <button class="btn wa full" id="confirm">Confirm Order on WhatsApp</button>
@@ -964,6 +1044,7 @@ async function adminProducts() {
       <label>Discount price (না থাকলে খালি)<input type="number" name="sale_price" min="1"></label>
       <label>ফেব্রিক<input type="text" name="fabric" placeholder="Cotton / Lawn / Muslin"></label>
       <label>কাজের বিবরণ<textarea name="work" rows="2"></textarea></label>
+      <label>প্রোডাক্ট ডিটেইলস (মাপ, কাপড়, ধোয়ার নিয়ম ইত্যাদি)<textarea name="details" rows="4" maxlength="3000"></textarea></label>
       <label>রং (কমা দিয়ে)<input type="text" name="colors" placeholder="Pink, Purple" required></label>
       <b>Categories</b><div class="checks">${categoryChecks([])}</div>
       <b>Sizes</b><div class="checks">${SIZES.map(s => `<label><input type="checkbox" name="sizes" value="${s}" ${s === 'Unstitched' ? '' : 'checked'}>${s}</label>`).join('')}</div>
@@ -981,6 +1062,7 @@ async function adminProducts() {
         <label>রং (কমা দিয়ে)<input type="text" data-colors value="${esc(p.colors.join(', '))}"></label>
         <label>ফেব্রিক<input type="text" data-fabric value="${esc(p.fabric)}"></label>
         <label>কাজের বিবরণ<textarea data-work rows="2">${esc(p.work)}</textarea></label>
+        <label>প্রোডাক্ট ডিটেইলস<textarea data-details rows="4" maxlength="3000">${esc(p.details)}</textarea></label>
         <label>নতুন ছবি (দিলে আগের সব ছবি বদলে যাবে)<input type="file" data-photos accept="image/jpeg,image/png,image/webp" multiple></label>
       </details>
       <div class="chips"><button data-act="save">Save</button><button data-act="stock">${p.in_stock ? '✅ In Stock' : '❌ Out of Stock'}</button><button data-act="delete">Delete</button></div>
@@ -1004,7 +1086,7 @@ async function adminProducts() {
     try {
       const images = await uploadProductImages(fd.getAll('images'));
       check(await db.from('products').insert({
-        title: fd.get('title'), price, sale_price: sale, fabric: fd.get('fabric'), work: fd.get('work'),
+        title: fd.get('title'), price, sale_price: sale, fabric: fd.get('fabric'), work: fd.get('work'), details: fd.get('details').trim(),
         colors: list(fd.get('colors')), sizes: fd.getAll('sizes'), categories: fd.getAll('categories'), images
       }));
       toast('প্রোডাক্ট যোগ হয়েছে');
@@ -1042,7 +1124,7 @@ async function adminProducts() {
         const sizes = categories.includes('unstitched') ? ['Unstitched'] : categories.includes('ready') ? (stitched.length ? stitched : STITCHED_SIZES) : p.sizes;
         const title = $('[data-title]', panel).value.trim(), colors = list($('[data-colors]', panel).value);
         if (!title || !colors.length) return toast('নাম আর অন্তত একটি রং দিন');
-        const changes = { price, sale_price: sale, categories, sizes, title, colors, fabric: $('[data-fabric]', panel).value.trim(), work: $('[data-work]', panel).value.trim() };
+        const changes = { price, sale_price: sale, categories, sizes, title, colors, fabric: $('[data-fabric]', panel).value.trim(), work: $('[data-work]', panel).value.trim(), details: $('[data-details]', panel).value.trim() };
         const photos = [...$('[data-photos]', panel).files];
         if (photos.length) changes.images = await uploadProductImages(photos);
         check(await table.update(changes).eq('id', p.id));
@@ -1214,6 +1296,7 @@ async function adminReviews() {
   body.innerHTML = `<div class="panel"><p>কাস্টমারকে এই লিংক পাঠান: <b>${esc(reviewLink())}</b></p><div class="chips"><button data-act="copy">লিংক কপি</button></div></div>` +
     (rows.map(r => `<div class="panel" data-id="${esc(r.id)}">
       <div class="row"><b>${esc(r.name)} ${r.role ? `<small>· ${esc(r.role)}</small>` : ''}</b><small>${r.is_approved ? '✅ দোকানে দেখাচ্ছে' : '⏳ অনুমোদনের অপেক্ষায়'}</small></div>
+      ${r.product_id ? `<small>প্রোডাক্ট: ${esc(products.find(x => x.id === r.product_id)?.title || r.product_id)}</small>` : ''}
       <div class="stars">${stars(r.rating)}</div>
       <p>${esc(r.comment)}</p>
       <div class="chips"><button data-act="approve">${r.is_approved ? 'লুকান' : 'অনুমোদন দিন'}</button><button data-act="delete">Delete</button></div>
@@ -1375,6 +1458,7 @@ window.addEventListener('hashchange', e => { if ([e.oldURL, e.newURL].some(u => 
   }
   if (onProductPath() || onBlogPath() || onAccountPath()) { $('#hero').hidden = true; $('#products').hidden = !onProductPath() || !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
   await startAccount();
+  checkFreeDelivery();
   loadCommunity();
   loadHero().then(renderHero);
   products = await loadProducts();

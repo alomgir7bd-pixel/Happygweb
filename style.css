@@ -29,6 +29,8 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .slider{display:grid;margin-top:14px;margin-bottom:28px}
 .slider .slide{grid-area:1/1;width:100%;min-width:0;margin:0;visibility:hidden;opacity:0;transition:opacity .6s,visibility .6s}
 .slider .slide.on{visibility:visible;opacity:1}
+.slider .slide.pulse .hero-bg{animation:banner-pulse 1.2s ease-in-out}
+@keyframes banner-pulse{50%{transform:scale(1.035)}}
 .dots{display:flex;justify-content:center;gap:8px;margin-top:10px}
 .dots button{width:9px;height:9px;padding:0;border:0;border-radius:99px;background:var(--line);transition:width .3s}
 .dots button.on{width:24px;background:var(--rose)}
@@ -199,7 +201,7 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
 .hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%}
 .hero-over{position:absolute;left:4.5%;bottom:9%;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .hero-over p{margin:0;font:italic 400 clamp(11px,1.6vw,18px) Roboto,sans-serif;color:#d9b45c;text-shadow:0 1px 4px rgba(0,0,0,.6)}
-.shop-now{background:var(--rose);color:#fff;font:700 clamp(10px,1.2vw,15px) Roboto,sans-serif;text-transform:uppercase;text-decoration:none;border-radius:99px;padding:clamp(6px,1vw,13px) clamp(14px,2.3vw,28px);box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.shop-now{background:#fff;color:var(--rose);border:1.5px solid var(--rose);font:700 clamp(10px,1.2vw,15px) Roboto,sans-serif;text-transform:uppercase;text-decoration:none;border-radius:99px;padding:clamp(6px,1vw,13px) clamp(14px,2.3vw,28px);box-shadow:0 2px 8px rgba(0,0,0,.2)}
 
 /* ---------- হোমপেজের সেকশন ---------- */
 .sec{padding:34px 0 26px;font-family:Roboto,'Hind Siliguri',sans-serif}
@@ -281,9 +283,6 @@ details.form summary{cursor:pointer;font-weight:600;padding:6px 0}
 .admin .hero.preview{margin:0 0 12px;max-width:720px}
 .account-page .link{background:none;border:0;color:var(--rose);text-decoration:underline;padding:8px 8px 0 0;font-size:14px}
 
-/* ব্যানার লোড হওয়ার সময় হালকা পালস */
-.hero.wrap[aria-busy]{animation:pulse 1.2s ease-in-out infinite}
-@keyframes pulse{50%{background:var(--blush)}}
 
 .free-note{margin:0;color:var(--rose);font-weight:600;font-size:14px}
 .free-note:empty{display:none}
@@ -309,4 +308,39 @@ details.form summary{cursor:pointer;font-weight:600;padding:6px 0}
   .slip ul{margin:0;padding-left:16px;font-size:10px;flex:1;min-height:0;overflow:hidden}
   .slip footer{border-top:2px solid #000;padding-top:5px}
   .slip footer b{font-size:18px}
+}
+
+/* ---------- ফ্রি ডেলিভারি ঘোষণা ---------- */
+.promo{display:block;margin-top:12px;padding:10px 14px;border:1.5px dashed var(--rose);border-radius:12px;background:var(--blush);color:var(--rose);font-weight:700;text-align:center;text-decoration:none}
+.promo[hidden]{display:none}
+.free-note{padding:8px 12px;border-radius:10px;background:var(--blush)}
+.free-note a{color:inherit}
+
+/* ---------- প্রোডাক্ট ডিটেইলস ও রিভিউ ---------- */
+.acc{border-top:1px solid var(--line);padding:12px 0}
+.acc summary{cursor:pointer;font-weight:700;text-transform:uppercase;font-size:14px}
+.acc summary span{background:var(--blush);color:var(--rose);border-radius:99px;padding:1px 8px;font-size:12px}
+.acc ul{margin:10px 0 0;padding-left:18px;font-size:14px;line-height:1.7}
+.acc dl{margin-top:10px}
+.long{white-space:pre-line;overflow-wrap:anywhere;line-height:1.7}
+.p-review{border-bottom:1px solid var(--line);padding:10px 0}
+.p-review p{margin:4px 0}
+
+/* ---------- বাম পাশের ফিল্টার ---------- */
+.shop-bar{display:flex;justify-content:flex-end;gap:10px;margin-bottom:12px}
+.shop-bar select{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:14px}
+/* ফিল্টার শুধু বড় স্ক্রিনে */
+.filters-side{display:none}
+.f-box{background:var(--cream);border-radius:12px;padding:14px;margin:0 0 12px;font-size:14px}
+.f-box h3{margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line);font-size:13px;text-transform:uppercase}
+.f-box label,.f-box a{display:flex;align-items:center;gap:10px;padding:5px 0;color:inherit;text-decoration:none}
+.f-box a::before{content:'';width:14px;height:14px;border:1px solid #999;border-radius:3px;background:#fff;flex:none}
+.f-box a.on{font-weight:700}
+.f-box a.on::before{content:'✓';background:var(--rose);border-color:var(--rose);color:#fff;font-size:11px;line-height:14px;text-align:center}
+.f-price{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.f-price input{width:100%;min-width:0;border:1px solid var(--line);border-radius:8px;padding:8px}
+.shop-layout .grid{align-content:start;min-width:0}
+@media (min-width:900px){
+  .shop-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start}
+  .filters-side{display:block}
 }

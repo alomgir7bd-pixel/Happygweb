@@ -43,6 +43,7 @@
   </header>
 
   <main>
+    <a class="wrap promo" id="promo" href="/account" data-nav hidden></a>
     <div class="wrap product-page" id="productPage" hidden></div>
 
     <section class="hero wrap" id="hero" aria-busy="true"></section>
@@ -51,7 +52,17 @@
 
     <section class="wrap" id="products">
       <h2 id="listTitle" class="sec-title">All Products</h2>
-      <div class="grid" id="grid"><p class="empty">লোড হচ্ছে...</p></div>
+      <div class="shop-bar">
+        <select id="sort" aria-label="সাজান">
+          <option value="">নতুন আগে</option>
+          <option value="low">দাম: কম থেকে বেশি</option>
+          <option value="high">দাম: বেশি থেকে কম</option>
+        </select>
+      </div>
+      <div class="shop-layout">
+        <aside class="filters-side" id="filters" aria-label="ফিল্টার"></aside>
+        <div class="grid" id="grid"><p class="empty">লোড হচ্ছে...</p></div>
+      </div>
     </section>
 
     <div id="community" hidden></div>

@@ -206,3 +206,9 @@ begin
   end if;
   new.total := sum + new.delivery_charge;$add$);
 end $mig$;
+
+-- ===== প্রোডাক্ট ডিটেইলস ও প্রোডাক্ট রিভিউ =====
+alter table public.products add column if not exists details text not null default '' check (char_length(details) <= 3000);
+alter table public.reviews add column if not exists product_id text references public.products(id) on delete set null;
+create index if not exists reviews_product_id_idx on public.reviews(product_id);
+grant insert (product_id) on public.reviews to anon, authenticated;
