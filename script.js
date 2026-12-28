@@ -115,9 +115,22 @@ const SECTIONS = [
   ['kids', 'Ready to Wear', 'Kids Wear', '#fbf6f4']
 ];
 
+/* মাউস নিলে দ্বিতীয় ছবি; ছবিটা হোভার করার আগে নামে না */
+const altImage = p => p.images[1] ? ` data-alt="${esc(p.images[1])}"` : '';
+document.addEventListener('pointerover', e => {
+  const box = e.pointerType === 'mouse' && e.target.closest('button')?.querySelector('[data-alt]');
+  const target = box || (e.pointerType === 'mouse' && e.target.closest('[data-alt]'));
+  if (!target || target.querySelector('.alt-img')) return;
+  const image = Object.assign(new Image(), { className: 'alt-img', alt: '', draggable: false });
+  image.onload = () => requestAnimationFrame(() => target.classList.add('swap'));
+  image.onerror = () => image.remove();
+  image.src = target.dataset.alt;
+  target.append(image);
+});
+
 const miniCard = (p, isNew) => `
   <button class="mini" data-open="${esc(p.id)}">
-    <span class="mini-pic">
+    <span class="mini-pic"${altImage(p)}>
       <img src="${esc(p.images[0])}" alt="" loading="lazy">
       ${!p.in_stock ? '<span class="type-badge">Out of Stock</span>' : isNew ? '<span class="type-badge">New</span>' : ''}
     </span>
@@ -137,9 +150,62 @@ function renderSections() {
         <button class="arrow" data-slide="-1" aria-label="আগেরগুলো">‹</button>
         <button class="arrow" data-slide="1" aria-label="পরেরগুলো">›</button>
       </div>
-      <div class="sec-row">${items.map(p => miniCard(p, key === 'new')).join('')}</div>
+      <div class="sec-row${items.length < 2 ? ' single' : ''}"><div class="sec-track">${items.map(p => miniCard(p, key === 'new')).join('')}</div></div>
     </div></section>`;
   }).join('');
+  $$('.sec-row', $('#sections')).forEach(carousel);
+}
+
+/* অবিরাম ঘোরা স্লাইডার: প্রথম কার্ড শেষে, শেষ কার্ড শুরুতে চলে যায়; মাউস বা আঙুলে টেনেও একটা করে সরে */
+function carousel(row) {
+  const track = row.firstElementChild;
+  let busy = false, startX = null, drag = null, dragged = false;
+  const open = () => { // দুই পাশে একটা করে কপি, যাতে সরানোর সময় ফাঁকা না দেখায়
+    const first = track.firstElementChild, last = track.lastElementChild;
+    const step = first.offsetWidth + parseFloat(getComputedStyle(track).columnGap || 0);
+    const before = last.cloneNode(true), after = first.cloneNode(true);
+    track.prepend(before); track.append(after);
+    track.style.transform = `translateX(${-step}px)`;
+    return { step, before, after, dx: 0 };
+  };
+  const close = async (d, dir) => {
+    busy = true;
+    const from = -d.step + d.dx, to = -d.step * (1 + dir);
+    const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    await track.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${to}px)` }],
+      { duration: still ? 0 : 350, easing: 'ease', fill: 'forwards' }).finished.catch(() => {});
+    d.before.remove(); d.after.remove();
+    if (dir > 0) track.append(track.firstElementChild);
+    if (dir < 0) track.prepend(track.lastElementChild);
+    track.getAnimations().forEach(a => a.cancel());
+    track.style.transform = '';
+    busy = false;
+  };
+  row.slide = dir => { if (!busy && !drag && track.children.length > 1) close(open(), dir); };
+  row.onpointerdown = e => { dragged = false; if (!busy && e.button === 0 && track.children.length > 1) startX = e.clientX; };
+  row.onpointermove = e => {
+    if (startX === null) return;
+    const dx = e.clientX - startX;
+    if (!drag) {
+      if (Math.abs(dx) < 8) return;
+      drag = open(); dragged = true;
+      row.setPointerCapture(e.pointerId);
+    }
+    drag.dx = Math.max(-drag.step, Math.min(drag.step, dx));
+    track.style.transform = `translateX(${drag.dx - drag.step}px)`;
+  };
+  const release = e => {
+    startX = null;
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    close(d, e.type === 'pointercancel' || Math.abs(d.dx) < 40 ? 0 : d.dx < 0 ? 1 : -1);
+  };
+  row.onpointerup = row.onpointercancel = release;
+  row.onpointerleave = e => { if (!drag) startX = null; };
+  row.ondragstart = e => e.preventDefault();
+  /* টানার পর যেন প্রোডাক্ট খুলে না যায় */
+  row.addEventListener('click', e => { if (dragged) { e.preventDefault(); e.stopPropagation(); dragged = false; } }, true);
 }
 
 /* হোমে সেকশন, আর ক্যাটাগরি/সার্চ/"/product/" হলে পুরো তালিকা */
@@ -192,7 +258,7 @@ function renderGrid() {
 
   $('#grid').innerHTML = items.map(p => `
     <article class="card">
-      <button class="pic" data-open="${esc(p.id)}" aria-label="${esc(p.title)}">
+      <button class="pic" data-open="${esc(p.id)}" aria-label="${esc(p.title)}"${altImage(p)}>
         <img src="${esc(p.images[0])}" alt="${esc(p.title)}" loading="lazy">
         ${typeBadge(p)}
         ${!p.in_stock ? '<span class="tag out">Out of Stock</span>' : p.sale_price != null && p.sale_price < p.price ? `<span class="tag">-${Math.round((1 - p.sale_price / p.price) * 100)}%</span>` : ''}
@@ -276,6 +342,16 @@ function renderHero(banners) {
       const image = $('img[data-src]', slides[i]);
       if (image) { image.src = image.dataset.src; image.removeAttribute('data-src'); }
     });
+    if (current !== previous) {
+      const back = n < previous; // পেছনে গেলে বাম থেকে আসে
+      slides.forEach(x => x.classList.remove('prev', 'from-left', 'to-right'));
+      slides[current].classList.remove('on');
+      slides[current].classList.toggle('from-left', back);
+      void el.offsetWidth; // শুরুর অবস্থান বসিয়ে তারপর অ্যানিমেশন
+      slides[current].classList.remove('from-left');
+      slides[previous].classList.add('prev');
+      slides[previous].classList.toggle('to-right', back);
+    }
     slides.forEach((x, i) => {
       x.classList.toggle('on', i === current);
       /* পালস শুধু বদলে আসা ব্যানারে; পেজ খোলার প্রথম ব্যানারে নয় */
@@ -574,6 +650,7 @@ async function renderProfile() {
 function closeAll() {
   $('#modal').hidden = true;
   $('#drawer').classList.remove('open');
+  $('#menuDrawer').classList.remove('open');
   $('#overlay').hidden = true;
   document.body.classList.remove('locked');
 }
@@ -581,6 +658,7 @@ function showLayer() { $('#overlay').hidden = false; document.body.classList.add
 
 function openModal(html) {
   const m = $('#modal');
+  $('#menuDrawer').classList.remove('open');
   m.innerHTML = `<div class="head"><span></span><button class="close" data-close aria-label="বন্ধ করুন">×</button></div>${html}`;
   m.hidden = false; m.scrollTop = 0; showLayer();
 }
@@ -638,7 +716,7 @@ function relatedHTML(p) {
   if (!items.length) return '';
   return `<section class="related"><h3>Related Products</h3><div class="related-grid">${items.map(x => `
     <button data-open="${esc(x.id)}">
-      <img src="${esc(x.images[0])}" alt="" loading="lazy">
+      <span class="rel-pic"${altImage(x)}><img src="${esc(x.images[0])}" alt="" loading="lazy"></span>
       <span>${esc(x.title)}</span>
       ${priceHTML(x)}
     </button>`).join('')}</div></section>`;
@@ -1421,9 +1499,26 @@ function mobileAction(name) {
     $('.header').classList.remove('searching');
     return showCategory('all');
   }
-  const policies = `<button class="link" data-policy="return">Return Policy · রিটার্ন</button><button class="link" data-policy="delivery">Delivery Policy · ডেলিভারি</button>`;
-  if (name === 'menu') return openModal(`<h2>মেনু</h2><div class="sheet">${Object.entries(CATEGORIES).map(([k, v]) => `<button data-cat="${k}">${v}</button>`).join('')}</div>${policies}`);
+  if (name === 'menu') return openMenu();
   go('/account');
+}
+/* বাম দিক থেকে স্লাইড হয়ে আসা মেনু */
+function openMenu() {
+  const name = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email;
+  const d = $('#menuDrawer');
+  d.innerHTML = `
+    <div class="menu-head">
+      <a href="/account" data-nav><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span><b>স্বাগতম!</b><small>${user ? esc(name) : 'লগইন / রেজিস্ট্রেশন'}</small></span></a>
+      <button class="close" data-close aria-label="বন্ধ করুন">×</button>
+    </div>
+    <nav class="menu-list">
+      ${Object.entries(CATEGORIES).map(([k, v]) => `<button data-cat="${k}">${v}</button>`).join('')}
+      <a href="/blog" data-nav>Blog</a>
+      ${['about', 'track', 'contact', 'delivery', 'return'].map(k => `<button data-policy="${k}">${POLICIES[k][0]}</button>`).join('')}
+    </nav>`;
+  d.classList.add('open');
+  showLayer();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-mob]');
@@ -1464,8 +1559,7 @@ $('#search').oninput = e => { view.q = e.target.value; if (view.q) leaveProduct(
 document.addEventListener('click', e => {
   const arrow = e.target.closest('[data-slide]');
   if (!arrow) return;
-  const row = $('.sec-row', arrow.closest('.sec'));
-  row.scrollBy({ left: Number(arrow.dataset.slide) * row.clientWidth * .8, behavior: 'smooth' });
+  $('.sec-row', arrow.closest('.sec')).slide(Number(arrow.dataset.slide));
 });
 window.addEventListener('hashchange', e => { if ([e.oldURL, e.newURL].some(u => u.endsWith('#admin'))) location.reload(); });
 
