@@ -131,7 +131,8 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
 .zoom img{width:100%;height:100%;object-fit:contain;transition:transform .2s}
 .zoom.on{cursor:zoom-out}
 .zoom.on img{transform:scale(2.2)}
-.thumbs{display:flex;gap:8px;overflow-x:auto;margin-top:8px}
+.gallery{position:relative;align-self:start;padding-left:72px}
+.thumbs{position:absolute;left:0;top:0;bottom:0;width:64px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;scrollbar-width:none}
 .thumbs button{flex:none;width:64px;height:80px;border:2px solid transparent;border-radius:8px;overflow:hidden;background:none}
 .thumbs button.on{border-color:var(--rose)}
 .thumbs img{width:100%;height:100%;object-fit:cover}
@@ -158,13 +159,14 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
 .sheet>*{display:block;text-align:left;text-decoration:none;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
 
 @media (max-width:719px){
-  .header-row{grid-template-columns:1fr auto auto;gap:6px;padding:8px 0}
+  .header-row{grid-template-columns:1fr auto auto auto;gap:6px;padding:8px 0}
   .brand{gap:6px;letter-spacing:.02em}
   .brand img{height:40px}
   .brand span{font-size:clamp(13px,4.2vw,22px);white-space:nowrap}
   .header .icon-btn{width:40px;height:40px}
-  .search{display:none;grid-column:1/-1}
-  .header.searching .search{display:flex}
+  /* সার্চ বার সোনালি মেনুর নিচ থেকে স্লাইড হয়ে বের হয় */
+  .search{position:absolute;top:100%;left:8px;right:8px;margin-top:0;box-shadow:0 8px 18px rgba(0,0,0,.14);transform:translateY(-100%);clip-path:inset(100% -30px -30px -30px);visibility:hidden;transition:transform .3s,clip-path .3s,visibility 0s .3s}
+  .header.searching .search{transform:none;clip-path:inset(0 -30px -30px -30px);visibility:visible;transition:transform .3s,clip-path .3s}
   #products{scroll-margin-top:125px;padding-top:20px}
   body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
   .bottom-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;z-index:24;left:0;right:0;bottom:0;background:var(--rose);padding-bottom:env(safe-area-inset-bottom)}
@@ -413,3 +415,20 @@ details.form summary{cursor:pointer;font-weight:600;padding:6px 0}
 .btn-gold{background:var(--gold);color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700;font-size:14px;text-transform:uppercase}
 .btn-gold:disabled{opacity:.5}
 .auth-switch{text-align:center;font-size:14px;color:#777;margin:22px 0 4px}
+
+/* ---------- মোবাইল: ফোন আইকন, নিচের প্যানেল, গ্যালারি ---------- */
+.phone-btn{display:none}
+.bottom-nav{transition:transform .3s,visibility .3s}
+@media (max-width:719px){
+  .inquiry{display:none}
+  .phone-btn{display:grid;background:#fff;border:1px solid var(--line)}
+  .phone-btn img{width:21px;height:21px}
+  body.nav-away .bottom-nav{z-index:41;transform:translateY(calc(100% + 40px));visibility:hidden;transition:transform .35s,visibility 0s .35s}
+  .gallery{padding-left:58px}
+  .thumbs{width:52px;gap:6px}
+  .thumbs button{width:52px;height:66px}
+}
+.detail>*{min-width:0}
+.detail h2{overflow-wrap:anywhere}
+/* ফুটারের কপিরাইট মোবাইলে এক লাইনে */
+@media (max-width:719px){.footer-bar .copy{white-space:nowrap;font-size:clamp(9.5px,3vw,13px);letter-spacing:0;text-align:center}}

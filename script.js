@@ -286,7 +286,6 @@ function renderGrid() {
       <div class="card-body">
         <h3>${esc(p.title)}</h3>
         ${priceHTML(p)}
-        <button class="btn ghost" data-open="${esc(p.id)}">View Details</button>
         ${!p.in_stock ? '<button class="btn" disabled>Out of Stock</button>'
           : p.sizes.length === 1 && p.colors.length === 1 ? `<button class="btn" data-quick="${esc(p.id)}">Add to Cart</button>`
           : `<button class="btn" data-pick="${esc(p.id)}">Add to Cart</button>`}
@@ -704,7 +703,7 @@ function closeAll() {
   $('#drawer').classList.remove('open');
   $('#menuDrawer').classList.remove('open');
   $('#overlay').hidden = true;
-  document.body.classList.remove('locked');
+  document.body.classList.remove('locked', 'nav-away');
 }
 function showLayer() { $('#overlay').hidden = false; document.body.classList.add('locked'); }
 
@@ -763,14 +762,27 @@ async function shareProduct(p) {
 /* একই ক্যাটাগরির প্রোডাক্ট আগে, তারপর বাকিগুলো */
 function relatedHTML(p) {
   const score = x => (x.in_stock ? 10 : 0) + x.categories.filter(c => c !== 'new' && p.categories.includes(c)).length;
-  const items = products.filter(x => x.id !== p.id).sort((a, b) => score(b) - score(a)).slice(0, 4);
+  return stripHTML('Related Products', products.filter(x => x.id !== p.id).sort((a, b) => score(b) - score(a)).slice(0, 4));
+}
+function stripHTML(title, items) {
   if (!items.length) return '';
-  return `<section class="related"><h3>Related Products</h3><div class="related-grid">${items.map(x => `
+  return `<section class="related"><h3>${title}</h3><div class="related-grid">${items.map(x => `
     <button data-open="${esc(x.id)}">
       <span class="rel-pic"${altImage(x)}><img src="${esc(x.images[0])}" alt="" loading="lazy"></span>
       <span>${esc(x.title)}</span>
       ${priceHTML(x)}
     </button>`).join('')}</div></section>`;
+}
+
+/* আগে দেখা প্রোডাক্ট — শুধু এই ব্রাউজারে থাকে */
+const RECENT_KEY = 'sf_recent';
+function recentHTML(p) {
+  let ids = [];
+  try { ids = JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch {}
+  if (!Array.isArray(ids)) ids = [];
+  ids = ids.map(String).filter(id => id !== String(p.id));
+  try { localStorage.setItem(RECENT_KEY, JSON.stringify([String(p.id), ...ids].slice(0, 12))); } catch {}
+  return stripHTML('Recently Viewed', ids.map(id => products.find(x => String(x.id) === id)).filter(Boolean).slice(0, 4));
 }
 
 /* ---------- product detail ---------- */
@@ -784,7 +796,7 @@ function openProduct(id) {
   const chips = (key, values) => `<div class="chips">${values.map(v => `<button type="button" data-${key}="${esc(v)}" class="${sel[key] === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>`;
 
   page.innerHTML = `<p class="crumbs"><a href="/" data-nav>Home</a> › ${esc(p.title)}</p><div class="detail">
-    <div>
+    <div class="gallery">
       <div class="zoom" id="zoom"><img src="${esc(p.images[0])}" alt="${esc(p.title)}"></div>
       <div class="thumbs">${p.images.map((s, i) => `<button data-thumb="${esc(s)}" class="${i ? '' : 'on'}"><img src="${esc(s)}" alt="ছবি ${i + 1}"></button>`).join('')}</div>
     </div>
@@ -814,7 +826,7 @@ function openProduct(id) {
         </ul>
       </details>
     </div>
-  </div>${relatedHTML(p)}`;
+  </div>${relatedHTML(p)}${recentHTML(p)}`;
 
   const zoom = $('#zoom'), big = $('img', zoom);
   const move = e => {
@@ -951,7 +963,8 @@ function openCart() {
   form.phone ||= me.phone || '';
   form.address ||= me.address || '';
   renderCart();
-  $('#drawer').classList.add('open'); showLayer(); }
+  $('#drawer').classList.add('open'); showLayer();
+  document.body.classList.add('nav-away'); }
 
 /* ---------- order ---------- */
 const orderCode = () => '#ORD-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
@@ -1579,6 +1592,7 @@ function openMenu() {
     </nav>`;
   d.classList.add('open');
   showLayer();
+  document.body.classList.add('nav-away');
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-mob]');
