@@ -176,7 +176,7 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
   .bottom-nav .badge{background:var(--ink)}
   .msg-float{bottom:calc(80px + env(safe-area-inset-bottom))}
   .wa-float{bottom:calc(146px + env(safe-area-inset-bottom))}
-  .footer-bar{padding-bottom:90px}
+  .footer-bar{padding-bottom:40px}
   .toast{bottom:86px}
 }
 
@@ -432,3 +432,5 @@ details.form summary{cursor:pointer;font-weight:600;padding:6px 0}
 .detail h2{overflow-wrap:anywhere}
 /* ফুটারের কপিরাইট মোবাইলে এক লাইনে */
 @media (max-width:719px){.footer-bar .copy{white-space:nowrap;font-size:clamp(9.5px,3vw,13px);letter-spacing:0;text-align:center}}
+.wa-float,.msg-float{transition:opacity .25s,visibility .25s}
+@media (max-width:719px){body.at-foot .wa-float,body.at-foot .msg-float{opacity:0;visibility:hidden}}

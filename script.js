@@ -1667,3 +1667,8 @@ window.addEventListener('hashchange', e => { if ([e.oldURL, e.newURL].some(u => 
   if (old) history.replaceState(null, '', `/product/${encodeURIComponent(old)}`);
   route();
 })();
+
+/* পেজের একদম নিচে ভাসমান বাটন যেন কপিরাইট লেখা না ঢাকে */
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([e]) => document.body.classList.toggle('at-foot', e.isIntersecting)).observe($('.footer-bar .copy'));
+}
