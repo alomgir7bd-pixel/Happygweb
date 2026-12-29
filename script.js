@@ -31,7 +31,7 @@ const POLICIES = {
 const CATEGORIES = { all: 'All', new: 'New', ready: 'Ready to Wear', unstitched: 'Unstitched', party: 'Party Wear', kids: "Kids' Wear" };
 const SIZES = ['Unstitched', 'S', 'M', 'L', 'XL'];
 const STITCHED_SIZES = SIZES.filter(s => s !== 'Unstitched');
-const STATUSES = ['Pending', 'Confirmed', 'Delivered', 'Cancelled'];
+const STATUSES = ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'];
 
 /* =====================================================
    ২. ডেমো প্রোডাক্ট — দাম, ফেব্রিক ঠিক করে নিন
@@ -306,6 +306,20 @@ async function fetchHero() {
 }
 
 /* আগের বারের ব্যানার সাথে সাথে দেখায়, বদলে থাকলে পরে নতুনটা বসায় */
+/* অ্যাডমিন প্যানেলে ঠিক করা ডেলিভারি চার্জ */
+async function loadFees() {
+  if (!db) return;
+  const { data } = await db.from('site_settings').select('data').eq('id', 1).maybeSingle();
+  const s = data?.data?.settings || {};
+  const bn = n => String(n).replace(/\d/g, d => '০১২৩৪৫৬৭৮৯'[d]);
+  [['inside', 'feeInside'], ['outside', 'feeOutside']].forEach(([area, key]) => {
+    const fee = Number(s[key]), old = DELIVERY[area].fee;
+    if (s[key] === undefined || !(fee >= 0) || fee === old) return;
+    ['delivery', 'faq'].forEach(k => (POLICIES[k][1] = POLICIES[k][1].replace('৳' + bn(old), '৳' + bn(fee))));
+    DELIVERY[area].fee = fee;
+  });
+}
+
 async function loadHero() {
   let shown = null;
   try {
@@ -852,15 +866,31 @@ const freeNote = () => freeDelivery ? '🎉 আপনার প্রথম অ�
   : user ? '' : '<a href="/account" data-nav>অ্যাকাউন্টে লগইন করুন</a> — প্রথম অর্ডারে ডেলিভারি চার্জ ফ্রি';
 const drawerHead = title => `<div class="head"><h2>${title}</h2><button class="close" data-close aria-label="বন্ধ করুন">×</button></div>`;
 
+let coupon = null; // { code, discount, subtotal }
+async function applyCoupon() {
+  const code = (form.coupon || '').trim().toUpperCase(), { subtotal } = totals();
+  const note = $('#couponNote');
+  if (!code || !db) { coupon = null; if (note) note.textContent = ''; }
+  else {
+    const res = await db.rpc('coupon_discount', { p_code: code, p_subtotal: subtotal });
+    if (res.error) console.error(res.error);
+    coupon = res.data > 0 ? { code, discount: res.data, subtotal } : null;
+    if (note) note.textContent = coupon ? '✓ কুপন যোগ হয়েছে' : 'এই কুপনটি এখন প্রযোজ্য নয়।';
+  }
+  if ($('#totals')) $('#totals').innerHTML = totalsHTML();
+}
+
 function totals() {
   const subtotal = cart.reduce((n, i) => n + i.price * i.qty, 0);
   let fee = DELIVERY[form.area]?.fee;
   if (fee !== undefined && freeDelivery) fee = 0;
-  return { subtotal, fee, total: subtotal + (fee || 0) };
+  const discount = coupon && coupon.subtotal === subtotal ? coupon.discount : 0;
+  return { subtotal, fee, discount, total: subtotal - discount + (fee || 0) };
 }
 function totalsHTML() {
   const t = totals();
   return `<div class="row"><span>Subtotal</span><span>${tk(t.subtotal)}</span></div>
+    ${t.discount ? `<div class="row"><span>কুপন ছাড় (${esc(coupon.code)})</span><span>−${tk(t.discount)}</span></div>` : ''}
     <div class="row"><span>Delivery Charge</span><span>${t.fee === undefined ? 'এলাকা বেছে নিন' : feeText(t.fee)}</span></div>
     <div class="row grand"><span>Grand Total</span><span>${tk(t.total)}</span></div>`;
 }
@@ -888,6 +918,9 @@ function renderCart() {
       <fieldset><legend>Delivery Area</legend>
         ${Object.entries(DELIVERY).map(([k, v]) => `<label><input type="radio" name="area" value="${k}" ${form.area === k ? 'checked' : ''}> ${v.label}: ${tk(v.fee)}</label>`).join('')}
       </fieldset>
+      <label>কুপন কোড (থাকলে)<input type="text" name="coupon" maxlength="30" value="${esc(form.coupon || '')}" style="text-transform:uppercase"></label>
+      <button type="button" class="btn ghost" id="couponBtn">কুপন প্রয়োগ করুন</button>
+      <p class="free-note" id="couponNote" role="status"></p>
       <p class="free-note" id="freeNote" data-free-note>${freeNote()}</p>
       <div class="totals" id="totals">${totalsHTML()}</div>
       <p class="error" id="formError" role="alert"></p>
@@ -900,6 +933,8 @@ function renderCart() {
     $('#totals').innerHTML = totalsHTML();
   };
   f.onsubmit = e => { e.preventDefault(); placeOrder(); };
+  $('#couponBtn').onclick = applyCoupon;
+  if (form.coupon) applyCoupon(); // পরিমাণ বদলালে ছাড় আবার হিসাব
 }
 function openCart() {
   const me = user?.user_metadata || {};
@@ -925,10 +960,19 @@ async function placeOrder() {
   const button = $('#confirm');
   button.disabled = true; button.textContent = 'অপেক্ষা করুন...';
 
+  if ((form.coupon || '').trim()) {
+    await applyCoupon();
+    if (!coupon) {
+      button.disabled = false; button.textContent = 'Confirm Order on WhatsApp';
+      $('#formError').textContent = 'কুপনটি প্রযোজ্য নয়। কুপনের ঘর খালি করে আবার চেষ্টা করুন।';
+      return;
+    }
+  }
   const t = totals();
   const order = {
     order_code: orderCode(), customer_name: form.name.trim(), phone, address: form.address.trim(), delivery_area: form.area,
-    items: cart.map(({ image, ...i }) => i), subtotal: t.subtotal, delivery_charge: t.fee, total: t.total
+    items: cart.map(({ image, ...i }) => i), subtotal: t.subtotal, delivery_charge: t.fee, total: t.total,
+    ...(t.discount ? { coupon_code: coupon.code, discount: t.discount } : {})
   };
 
   if (db) {
@@ -944,13 +988,21 @@ async function placeOrder() {
         $('#formError').textContent = 'কার্টের একটি পণ্য আর স্টকে নেই। পেজ রিফ্রেশ করুন।';
         return;
       }
+      if (result.error?.message.includes('invalid coupon')) {
+        button.disabled = false; button.textContent = 'Confirm Order on WhatsApp';
+        $('#formError').textContent = 'কুপনটি আর প্রযোজ্য নয়।';
+        return;
+      }
       // অন্য সমস্যা হলেও অর্ডার আটকাবে না, WhatsApp-এ পৌঁছাবে
       if (result.error) {
         console.error(result.error);
-        if (freeDelivery) { order.delivery_charge = DELIVERY[form.area].fee; order.total = order.subtotal + order.delivery_charge; }
+        // সেভ না হলে ছাড় বা ফ্রি ডেলিভারি নিশ্চিত করা যায় না
+        if (freeDelivery) order.delivery_charge = DELIVERY[form.area].fee;
+        delete order.discount;
+        order.total = order.subtotal + order.delivery_charge;
       } else if (user) {
         /* ডেটাবেস যে চার্জ ধরেছে সেটাই মেসেজে যাবে */
-        const saved = await db.from('orders').select('delivery_charge,total').eq('order_code', order.order_code);
+        const saved = await db.from('orders').select('delivery_charge,total,discount').eq('order_code', order.order_code);
         if (saved.data?.[0]) Object.assign(order, saved.data[0]);
       }
     } catch (e) { console.error(e); }
@@ -963,12 +1015,13 @@ async function placeOrder() {
     `Delivery Area: ${DELIVERY[form.area].label}`, '',
     'পণ্য:',
     ...order.items.map((i, n) => `${n + 1}. ${i.name}\n   Size: ${i.size} | Color: ${i.color} | Qty: ${i.qty} | ${tk(i.price)} × ${i.qty} = ${tk(i.price * i.qty)}`),
-    '', `Subtotal: ${tk(order.subtotal)}`, `Delivery Charge: ${feeText(order.delivery_charge)}`, `Grand Total: ${tk(order.total)}`
+    '', `Subtotal: ${tk(order.subtotal)}`, ...(order.discount ? [`কুপন (${order.coupon_code}): −${tk(order.discount)}`] : []), `Delivery Charge: ${feeText(order.delivery_charge)}`, `Grand Total: ${tk(order.total)}`
   ].join('\n');
   const url = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(message)}`;
 
   cart = []; saveCart();
   freeDelivery = false;
+  coupon = null; form.coupon = '';
   $('#drawer').innerHTML = drawerHead('অর্ডার') + `
     <div class="success">
       <div class="tick">✓</div>
@@ -1582,6 +1635,7 @@ window.addEventListener('hashchange', e => { if ([e.oldURL, e.newURL].some(u => 
     return renderAdmin();
   }
   await startAccount();
+  loadFees();
   checkFreeDelivery();
   loadCommunity();
   products = await loadProducts();

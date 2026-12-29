@@ -212,3 +212,150 @@ alter table public.products add column if not exists details text not null defau
 alter table public.reviews add column if not exists product_id text references public.products(id) on delete set null;
 create index if not exists reviews_product_id_idx on public.reviews(product_id);
 grant insert (product_id) on public.reviews to anon, authenticated;
+
+-- ===== আগে SQL Editor থেকে যোগ হওয়া অংশ (এই ফাইলে ছিল না) =====
+alter table public.products add column if not exists sku text;
+create table if not exists public.site_settings (id integer primary key, data jsonb not null default '{}');
+
+-- ===== নতুন অ্যাডমিন প্যানেল =====
+create table public.product_private (
+  product_id text primary key references public.products(id) on delete cascade,
+  cost_price numeric check (cost_price >= 0),
+  stock_qty integer check (stock_qty >= 0)
+);
+create table public.order_meta (
+  order_id uuid primary key references public.orders(id) on delete cascade,
+  courier text not null default '', notes text not null default '' check (char_length(notes) <= 2000)
+);
+create table public.order_returns (
+  order_id uuid primary key references public.orders(id) on delete cascade,
+  refund integer not null default 0 check (refund >= 0),
+  note text not null default '' check (char_length(note) <= 2000),
+  created_at timestamptz not null default now()
+);
+create table public.coupons (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique check (code = upper(btrim(code)) and char_length(code) between 3 and 30),
+  discount_type text not null default 'percent' check (discount_type in ('percent','fixed')),
+  discount_value numeric not null check (discount_value > 0),
+  min_order integer not null default 0 check (min_order >= 0),
+  max_uses integer check (max_uses > 0),
+  used_count integer not null default 0,
+  expiry_date date,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (discount_type <> 'percent' or discount_value <= 100)
+);
+create table public.activity_logs (
+  id bigint generated always as identity primary key,
+  actor text not null default '', action text not null, table_name text not null, item text not null default '',
+  created_at timestamptz not null default now()
+);
+
+do $$ declare t text; begin
+  foreach t in array array['product_private','order_meta','order_returns','coupons'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('create policy "admin only" on public.%I for all to authenticated using (public.is_admin()) with check (public.is_admin())', t);
+  end loop;
+end $$;
+alter table public.activity_logs enable row level security;
+revoke all on public.activity_logs from anon, authenticated;
+grant select on public.activity_logs to authenticated;
+create policy "admin reads logs" on public.activity_logs for select to authenticated using (public.is_admin());
+
+create function public.log_admin_action() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r jsonb := to_jsonb(case when tg_op = 'DELETE' then old else new end);
+begin
+  if public.is_admin() then
+    insert into public.activity_logs (actor, action, table_name, item)
+    values (coalesce(auth.jwt()->>'email', ''), tg_op, tg_table_name,
+      left(coalesce(r->>'order_code', r->>'title', r->>'code', r->>'name', r->>'headline', r->>'id', ''), 160));
+  end if;
+  return null;
+end $$;
+revoke execute on function public.log_admin_action() from public, anon, authenticated;
+do $$ declare t text; begin
+  foreach t in array array['products','orders','hero_banners','coupons','blog_posts','reviews'] loop
+    execute format('create trigger log_admin_action after insert or update or delete on public.%I for each row execute function public.log_admin_action()', t);
+  end loop;
+end $$;
+
+-- অর্ডার: Shipped স্ট্যাটাস, ম্যানুয়াল অর্ডার, কুপন
+alter table public.orders drop constraint orders_status_check;
+alter table public.orders add constraint orders_status_check check (status in ('Pending','Confirmed','Shipped','Delivered','Cancelled'));
+alter table public.orders add column manual boolean not null default false;
+alter table public.orders add column coupon_code text;
+alter table public.orders add column discount integer not null default 0;
+create policy "admin adds manual orders" on public.orders for insert to authenticated with check (public.is_admin());
+create policy "admin deletes orders" on public.orders for delete to authenticated using (public.is_admin());
+grant delete on public.orders to authenticated;
+
+create function public.coupon_discount(p_code text, p_subtotal integer) returns integer
+language sql stable security definer set search_path = '' as $$
+  select least(p_subtotal, floor(case c.discount_type when 'percent' then p_subtotal * c.discount_value / 100 else c.discount_value end)::int)
+  from public.coupons c
+  where c.code = upper(btrim(p_code)) and c.active and p_subtotal >= c.min_order
+    and (c.expiry_date is null or c.expiry_date >= (now() at time zone 'Asia/Dhaka')::date)
+    and (c.max_uses is null or c.used_count < c.max_uses)
+$$;
+revoke execute on function public.coupon_discount(text, integer) from public;
+grant execute on function public.coupon_discount(text, integer) to anon, authenticated;
+
+create or replace function public.price_order() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare item jsonb; p public.products; n int; clean jsonb := '[]'; sum int := 0; cfg jsonb; d int;
+begin
+  -- অ্যাডমিন প্যানেল থেকে হাতে তোলা অর্ডার: দাম অ্যাডমিন যা দিয়েছেন তাই
+  if new.manual and public.is_admin() then
+    new.user_id := null;
+    return new;
+  end if;
+  new.manual := false;
+  if jsonb_typeof(new.items) <> 'array' or jsonb_array_length(new.items) not between 1 and 30 then
+    raise exception 'invalid items';
+  end if;
+  for item in select * from jsonb_array_elements(new.items) loop
+    select * into p from public.products where id = item->>'product_id' and in_stock;
+    if not found then raise exception 'product unavailable'; end if;
+    n := (item->>'qty')::int;
+    if n is null or n not between 1 and 20
+       or not coalesce(item->>'size' = any(p.sizes), false)
+       or not coalesce(item->>'color' = any(p.colors), false) then
+      raise exception 'invalid item';
+    end if;
+    sum := sum + coalesce(p.sale_price, p.price) * n;
+    clean := clean || jsonb_build_object('product_id', p.id, 'sku', p.sku, 'name', p.title, 'size', item->>'size',
+      'color', item->>'color', 'qty', n, 'price', coalesce(p.sale_price, p.price));
+  end loop;
+  new.items := clean;
+  new.subtotal := sum;
+  select data->'settings' into cfg from public.site_settings where id = 1;
+  new.delivery_charge := case new.delivery_area
+    when 'inside' then coalesce((cfg->>'feeInside')::int, 80)
+    else coalesce((cfg->>'feeOutside')::int, 150) end;
+  new.user_id := auth.uid();
+  -- লগইন করা কাস্টমারের প্রথম অর্ডারে ডেলিভারি ফ্রি (একই অ্যাকাউন্ট বা ফোনে আগে অর্ডার থাকলে নয়)
+  if new.user_id is not null and not exists (
+    select 1 from public.orders o where o.status <> 'Cancelled'
+      and (o.user_id = new.user_id or right(regexp_replace(o.phone, '\D', '', 'g'), 11) = right(regexp_replace(new.phone, '\D', '', 'g'), 11))
+  ) then
+    new.delivery_charge := 0;
+  end if;
+  new.discount := 0;
+  new.coupon_code := nullif(upper(btrim(new.coupon_code)), '');
+  if new.coupon_code is not null then
+    d := public.coupon_discount(new.coupon_code, sum);
+    if d is null then raise exception 'invalid coupon'; end if;
+    update public.coupons set used_count = used_count + 1
+      where code = new.coupon_code and (max_uses is null or used_count < max_uses);
+    if not found then raise exception 'invalid coupon'; end if;
+    new.discount := d;
+  end if;
+  new.total := sum - new.discount + new.delivery_charge;
+  new.status := 'Pending';
+  new.created_at := now();
+  return new;
+end $$;
