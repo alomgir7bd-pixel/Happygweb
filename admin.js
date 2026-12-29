@@ -57,7 +57,10 @@ function toast(msg, type='success'){
 }
 
 const CATS = { new:'New', ready:'Ready to Wear', unstitched:'Unstitched', party:'Party Wear', kids:"Kids' Wear" };
-const typeOf = p => p.categories?.includes('kids') ? 'Kids' : p.categories?.includes('unstitched') ? 'Unstitched' : p.categories?.includes('ready') ? 'Stitched' : '—';
+const GENDER = { women:'Women', kids:'Kids' };
+const STITCH = { unstitched:'Unstitched', stitched:'Stitched', both:'Both' };
+const genderOf = p => GENDER[p.gender] || 'Women';
+const typeOf = p => STITCH[p.stitching] || '—';
 
 // ================== 🖨️ ডাইনামিক @page প্রিন্ট ==================
 function doPrint(html, pageSize, margin){
@@ -268,7 +271,7 @@ function renderProducts(){
     if ($('#fMax').value && price > Number($('#fMax').value)) return false;
     if (stockFilter !== 'all' && !!p.in_stock !== (stockFilter === 'in')) return false;
     if (!q) return true;
-    return [p.title,p.sku,p.fabric,p.work,typeOf(p),...(p.categories||[]),...(p.colors||[])]
+    return [p.title,p.sku,p.fabric,p.work,genderOf(p),typeOf(p),...(p.categories||[]),...(p.colors||[])]
       .join(' ').toLowerCase().includes(q);
   });
 
@@ -294,6 +297,7 @@ function renderProducts(){
         <td>${img?`<img src="${esc(img)}" class="product-thumb">`:'<div class="product-thumb"></div>'}</td>
         <td><strong style="color:var(--ink)">${esc(p.title)}</strong><br><small style="color:var(--muted);font-size:.78rem">${cats||''}</small></td>
         <td style="color:var(--brand-dark);font-weight:700">৳${fmt(p.sale_price ?? p.price)}${p.sale_price!=null?`<br><small style="color:var(--muted);text-decoration:line-through">৳${fmt(p.price)}</small>`:''}</td>
+        <td><span class="badge ${p.gender==='kids'?'badge-teal':'badge-pink'}">${genderOf(p)}</span></td>
         <td><span class="badge badge-yellow">${typeOf(p)}</span></td>
         <td>${esc(p.sku||'—')}</td>
         <td style="font-size:.82rem">${(p.colors||[]).join(', ')||'—'}</td>
@@ -352,9 +356,11 @@ $('#productForm').addEventListener('submit', async e => {
     for (const f of files) images.push(await uploadImage(f, 'product-images'));
     const old = products.find(x => String(x.id) === id);
     const shown = [...$$('#pCategories input')].map(c => c.value);
+    $('#pCategories input[value="kids"]').checked = $('#pGender').value === 'kids';
     const payload = {
       title: $('#pTitle').value.trim(), price, sale_price: sale,
       sku: $('#pSku').value.trim() || null,
+      gender: $('#pGender').value, stitching: $('#pStitching').value,
       fabric: $('#pFabric').value.trim(),
       work: $('#pWork').value.trim(),
       categories: [...[...$$('#pCategories input:checked')].map(c => c.value), ...(old?.categories || []).filter(c => !shown.includes(c))],
@@ -386,6 +392,8 @@ window.editProduct = function(id){
   $('#pFabric').value = p.fabric || '';
   $('#pWork').value = p.work || '';
   $('#pSku').value = p.sku || '';
+  $('#pGender').value = p.gender || 'women';
+  $('#pStitching').value = p.stitching || 'unstitched';
   $('#pColors').value = (p.colors||[]).join(', ');
   $('#pSizes').value = (p.sizes||[]).join(', ');
   $('#pImageFile').value = '';
@@ -429,7 +437,8 @@ window.printProduct = function(id){
           <div class="s4-title">${esc(p.title)}</div>
           <div class="s4-price">৳${fmt(price)}</div>
           <div class="s4-rows">
-            <div><b>Type:</b> ${esc(typeOf(p))}</div>
+            <div><b>Gender:</b> ${esc(genderOf(p))}</div>
+            <div><b>Stitching:</b> ${esc(typeOf(p))}</div>
             ${p.sku?`<div><b>SKU:</b> ${esc(p.sku)}</div>`:''}
             ${(p.sizes||[]).length?`<div><b>Size:</b> ${esc((p.sizes||[]).join(', '))}</div>`:''}
             ${(p.colors||[]).length?`<div><b>Color:</b> ${esc((p.colors||[]).join(', '))}</div>`:''}
@@ -512,7 +521,7 @@ $('#printAllForm').addEventListener('submit', e => {
   let rowsHtml = '';
   let idx = 0;
   Object.entries(groups).forEach(([dateKey, items]) => {
-    rowsHtml += `<tr class="print-group-header"><td colspan="7">📅 ${dateKey} — ${items.length} টি প্রোডাক্ট</td></tr>`;
+    rowsHtml += `<tr class="print-group-header"><td colspan="8">📅 ${dateKey} — ${items.length} টি প্রোডাক্ট</td></tr>`;
     items.forEach(p => {
       idx++;
       const img = (p.images && p.images[0]) || '';
@@ -520,6 +529,7 @@ $('#printAllForm').addEventListener('submit', e => {
         <td style="text-align:center;font-weight:600">${idx}</td>
         <td>${img?`<img src="${esc(img)}" class="a4-thumb">`:''}</td>
         <td><strong>${esc(p.title)}</strong></td>
+        <td>${esc(genderOf(p))}</td>
         <td>${esc(typeOf(p))}</td>
         <td>${esc(p.sku||'')}</td>
         <td style="text-align:right;font-weight:700;color:#b96b77">৳${fmt(p.sale_price ?? p.price)}</td>
@@ -541,7 +551,8 @@ $('#printAllForm').addEventListener('submit', e => {
             <th style="width:30px;text-align:center">#</th>
             <th style="width:40px">ছবি</th>
             <th>নাম</th>
-            <th style="width:70px">ধরন</th>
+            <th style="width:70px">জেন্ডার</th>
+            <th style="width:85px">স্টিচিং</th>
             <th style="width:85px">SKU</th>
             <th style="width:80px;text-align:right">দাম</th>
             <th style="width:40px;text-align:center">স্টক</th>
@@ -564,8 +575,8 @@ function downloadBlob(content, filename, type){
   a.href = url; a.download = filename; a.click();
   URL.revokeObjectURL(url);
 }
-const HEADS = ['নাম','দাম','সেল','SKU','ফেব্রিক','কাজ','ক্যাটাগরি','কালার','সাইজ','স্টক'];
-const exportRows = () => products.map(p => [p.title, p.price, p.sale_price??'', p.sku||'', p.fabric||'', p.work||'',
+const HEADS = ['নাম','দাম','সেল','SKU','জেন্ডার','স্টিচিং','ফেব্রিক','কাজ','ক্যাটাগরি','কালার','সাইজ','স্টক'];
+const exportRows = () => products.map(p => [p.title, p.price, p.sale_price??'', p.sku||'', genderOf(p), typeOf(p), p.fabric||'', p.work||'',
   (p.categories||[]).join('; '), (p.colors||[]).join('; '), (p.sizes||[]).join('; '), p.in_stock?'আছে':'নেই']);
 /* = + - @ দিয়ে শুরু লেখা Excel-এ ফর্মুলা হিসেবে না চলে */
 const csvCell = c => { const s = String(c); return `"${(/^[=+\-@]/.test(s) ? "'" + s : s).replace(/"/g,'""')}"`; };
@@ -1339,7 +1350,7 @@ async function checkNewOrders(){
 }
 
 // বাল্ক ইমপোর্ট
-$('#btnTemplate').onclick = () => downloadBlob('\uFEFF' + HEADS.join(',') + '\nনমুনা থ্রি-পিস,1200,,SF-001,Lawn,Print,new,Pink; Blue,Unstitched,আছে\n', 'import-sample.csv', 'text/csv;charset=utf-8');
+$('#btnTemplate').onclick = () => downloadBlob('\uFEFF' + HEADS.join(',') + '\nনমুনা থ্রি-পিস,1200,,SF-001,Women,Unstitched,Lawn,Print,new,Pink; Blue,Unstitched,আছে\n', 'import-sample.csv', 'text/csv;charset=utf-8');
 $('#btnImport').onclick = () => $('#importFile').click();
 const listOf = v => String(v||'').split(/[;,]/).map(x => x.trim()).filter(Boolean);
 $('#importFile').onchange = async e => {
@@ -1356,6 +1367,7 @@ $('#importFile').onchange = async e => {
       const sale = Number(r['সেল']) || null;
       /* ছবি ছাড়া প্রোডাক্ট বিক্রি না হয়, তাই স্টক বন্ধ অবস্থায় যোগ হয় */
       add.push({ title, price: Math.round(price), sale_price: sale && sale < price ? Math.round(sale) : null, sku:String(r['SKU']||'').trim() || null,
+        gender:/kid/i.test(r['জেন্ডার']) ? 'kids' : 'women', stitching:({ stitched:'stitched', both:'both' })[String(r['স্টিচিং']).trim().toLowerCase()] || 'unstitched',
         fabric:String(r['ফেব্রিক']||''), work:String(r['কাজ']||''), categories:listOf(r['ক্যাটাগরি']).map(x => x.toLowerCase()),
         colors:listOf(r['কালার']), sizes:listOf(r['সাইজ']), images:['assets/images/brand/logo.png'], in_stock:false });
     });

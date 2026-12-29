@@ -359,3 +359,14 @@ begin
   new.created_at := now();
   return new;
 end $$;
+
+-- ===== জেন্ডার ও স্টিচিং; প্রথম অর্ডারের ফ্রি ডেলিভারি বাদ =====
+alter table public.products add column if not exists gender text not null default 'women' check (gender in ('women','kids'));
+alter table public.products add column if not exists stitching text not null default 'unstitched' check (stitching in ('unstitched','stitched','both'));
+do $do$
+declare def text := pg_get_functiondef('public.price_order'::regproc);
+  a int := position('  if new.user_id is not null and not exists (' in def);
+  b int := position('  new.discount := 0;' in def);
+begin
+  if a > 0 and b > a then execute left(def, a - 1) || substr(def, b); end if;
+end $do$;

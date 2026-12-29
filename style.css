@@ -9,7 +9,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 a{color:inherit}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.wrap{width:min(1160px,100% - 28px);margin-inline:auto}
+.wrap{width:min(1280px,100% - 28px);margin-inline:auto}
 
 .header{position:sticky;top:0;z-index:20;background:rgba(253,250,246,.95);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .header-row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0 6px}
@@ -90,8 +90,7 @@ h2{font-size:24px;margin-bottom:14px}
 .pay{margin-top:28px;padding-bottom:24px;text-align:center;font-size:13px;color:#f3dde4}
 .pay img{width:100%;border-radius:12px;background:#fff;margin-bottom:6px}
 .footer-bar{background:var(--gold);padding:12px 0}
-.bar-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
-.bar-row button{background:none;border:0;color:#fff;font-weight:600;padding:4px 14px 4px 0}
+.footer-bar .copy{text-align:center}
 .copy{font-size:13px;font-weight:600;color:#fff}
 
 .wa-float,.msg-float{position:fixed;z-index:25;right:14px;width:56px;height:56px;display:grid;place-items:center}
@@ -152,7 +151,7 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
 
 .bottom-nav{display:none}
 .account-btn{background:#fff;border:1px solid var(--line)}
-.header .nav{width:100%;max-width:none;margin:0;background:var(--gold);padding:7px max(14px,calc((100% - 1160px)/2));gap:4px}
+.header .nav{width:100%;max-width:none;margin:0;background:var(--gold);padding:7px max(14px,calc((100% - 1280px)/2));gap:4px}
 .header .nav button{color:#fff;font-weight:600;font-size:16px;padding:5px 14px}
 .header .nav button.on{background:#fff;border-color:#fff;color:var(--rose)}
 .sheet{display:grid;gap:8px;margin:12px 0}
@@ -181,7 +180,7 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
 
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media (min-width:720px){
-  .header-row{grid-template-columns:auto 1fr auto auto;gap:12px}
+  .header-row{grid-template-columns:auto 1fr auto auto auto;gap:12px}
   .search{margin:0 40px}
   .search{grid-column:auto;grid-row:auto;max-width:420px;width:100%;justify-self:center}
   .grid{grid-template-columns:repeat(3,1fr);gap:20px}
@@ -205,7 +204,7 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
 .hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%}
 .hero-over{position:absolute;left:4.5%;bottom:9%;display:flex;flex-direction:column;align-items:flex-start;gap:12px}
 .hero-over p{margin:0;font:italic 400 clamp(11px,1.6vw,18px) Roboto,sans-serif;color:#d9b45c;text-shadow:0 1px 4px rgba(0,0,0,.6)}
-.shop-now{background:transparent;color:var(--rose);border:2px solid var(--rose);font:700 clamp(10px,1.2vw,15px) Roboto,sans-serif;text-transform:uppercase;text-decoration:none;border-radius:99px;padding:clamp(6px,1vw,13px) clamp(14px,2.3vw,28px);text-shadow:0 0 3px #fff,0 0 8px #fff}
+.shop-now{background:var(--rose);color:#fff;border:1px solid rgba(255,255,255,.35);font:700 clamp(10px,1.2vw,15px) Roboto,sans-serif;text-transform:uppercase;text-decoration:none;border-radius:99px;padding:clamp(7px,1.1vw,14px) clamp(16px,2.5vw,32px)}
 
 /* ---------- হোমপেজের সেকশন ---------- */
 .sec{padding:34px 0 26px;font-family:Roboto,'Hind Siliguri',sans-serif}
@@ -221,7 +220,7 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
 .sec-row.single{cursor:default}
 .sec-track{display:flex;gap:14px}
 .sec-row img{-webkit-user-drag:none}
-.mini{flex:0 0 calc((100% - 56px)/5);min-width:0;border:0;background:none;padding:0;text-align:left;display:flex;flex-direction:column;gap:5px;font-family:inherit}
+.mini{flex:0 0 calc((100% - 42px)/4);min-width:0;border:0;background:none;padding:0;text-align:left;display:flex;flex-direction:column;gap:5px;font-family:inherit}
 .mini-pic{position:relative;display:block;aspect-ratio:3/4;border-radius:14px;overflow:hidden;background:var(--cream)}
 .mini-pic img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
 .mini:hover img{transform:scale(1.05)}
@@ -270,7 +269,6 @@ fieldset label,.checks label{display:flex!important;align-items:center;gap:8px;f
 .rate input:checked~label{color:#f5b301}
 .rate input:focus-visible+label{outline:2px solid var(--rose)}
 .trap{position:absolute;left:-9999px}
-.bar-row a{color:#fff;text-decoration:none;font-weight:600;padding:4px 14px 4px 0}
 a.flink{text-decoration:none}
 @media (max-width:700px){.post-grid{grid-template-columns:1fr}.review{flex-basis:88%}}
 
@@ -373,3 +371,45 @@ details.form summary{cursor:pointer;font-weight:600;padding:6px 0}
 .menu-list>*{display:flex;justify-content:space-between;align-items:center;width:100%;padding:14px 0;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;text-align:left;color:inherit;text-decoration:none}
 .menu-list>*::after{content:'›';font-size:20px;color:#888}
 .menu-list>:last-child{border-bottom:0}
+
+/* ---------- চওড়া স্ক্রিনে ৪টি কার্ড ---------- */
+@media (min-width:1100px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* ---------- অর্ডার ইনকোয়ারি ---------- */
+.inquiry{display:flex;flex-direction:column;line-height:1.25;text-decoration:none;white-space:nowrap}
+.inquiry span{font-size:12px;color:var(--rose);font-weight:600}
+.inquiry b{font-size:17px;color:var(--ink)}
+@media (max-width:719px){
+  .inquiry{grid-column:1/-1;grid-row:3;flex-direction:row;justify-content:center;align-items:center;gap:8px}
+  .inquiry b{font-size:14px}
+}
+
+/* ---------- দামের স্লাইডার ---------- */
+.range-label{font-weight:700;margin-bottom:6px}
+.range{position:relative;height:28px}
+.range::before,.range i{content:'';position:absolute;top:12px;height:4px;border-radius:9px}
+.range::before{left:0;right:0;background:var(--line)}
+.range i{background:var(--rose)}
+.range input{position:absolute;inset:0;width:100%;height:28px;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.range input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--rose);pointer-events:auto;cursor:grab}
+.range input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--rose);pointer-events:auto;cursor:grab}
+/* দুই হাতল ডান মাথায় মিলে গেলেও বাঁয়েরটা ধরা যায় */
+#rangeMin[value="5000"]{z-index:2}
+
+/* ---------- লগইন / রেজিস্ট্রেশন ---------- */
+.auth{max-width:420px;margin:28px auto;background:#fff;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,.08);padding:34px 28px}
+.auth h1{font:400 27px/1.3 Roboto,sans-serif;text-align:center;color:#1a1a1a}
+.auth-sub{text-align:center;color:#888;font-size:14px;margin:4px 0 20px}
+.auth .form{gap:14px}
+.auth .field{display:grid;gap:6px}
+.auth label{font-size:13px;font-weight:600}
+.auth input[type=text],.auth input[type=password]{width:100%;border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:#fdfcfa;font-size:16px}
+.auth input:focus{outline:2px solid var(--gold);outline-offset:-1px}
+.pass{position:relative}
+.auth .pass input{padding-right:44px}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:#999;padding:6px;display:grid}
+.auth .forgot,.auth-switch button{background:none;border:0;color:var(--gold);font-weight:600;font-size:13px}
+.auth .remember{display:flex;align-items:center;gap:8px;font-weight:400}
+.btn-gold{background:var(--gold);color:#fff;border:0;border-radius:8px;padding:12px;font-weight:700;font-size:14px;text-transform:uppercase}
+.btn-gold:disabled{opacity:.5}
+.auth-switch{text-align:center;font-size:14px;color:#777;margin:22px 0 4px}

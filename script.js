@@ -51,8 +51,10 @@ const tk = n => '৳' + Number(n).toLocaleString('en-IN');
 const finalPrice = p => p.sale_price ?? p.price;
 const priceHTML = p => `<span class="price"><b>${tk(finalPrice(p))}</b>${p.sale_price != null && p.sale_price < p.price ? `<s>${tk(p.price)}</s>` : ''}</span>`;
 /* Ready to Wear = Stitched, Unstitched = Unstitched */
-const typeOf = p => p.categories.includes('unstitched') ? 'Unstitched' : p.categories.includes('ready') ? 'Stitched' : '';
-const typeBadge = p => typeOf(p) ? `<span class="type-badge">${typeOf(p)}</span>` : '';
+const STITCH = { unstitched: 'Unstitched', stitched: 'Stitched', both: 'Stitched / Unstitched' };
+const typeOf = p => STITCH[p.stitching] || (p.categories.includes('unstitched') ? 'Unstitched' : p.categories.includes('ready') ? 'Stitched' : '');
+/* গ্যালারির ছবিতে শুধু New; স্টক শেষ হলে আলাদা ট্যাগ */
+const newBadge = p => p.in_stock && p.categories.includes('new') ? '<span class="type-badge">New</span>' : '';
 const list = v => String(v).split(',').map(s => s.trim()).filter(Boolean);
 const store = {
   get() { try { return JSON.parse(localStorage.getItem('simorina-cart')) || []; } catch { return []; } },
@@ -128,11 +130,11 @@ document.addEventListener('pointerover', e => {
   target.append(image);
 });
 
-const miniCard = (p, isNew) => `
+const miniCard = p => `
   <button class="mini" data-open="${esc(p.id)}">
     <span class="mini-pic"${altImage(p)}>
       <img src="${esc(p.images[0])}" alt="" loading="lazy">
-      ${!p.in_stock ? '<span class="type-badge">Out of Stock</span>' : isNew ? '<span class="type-badge">New</span>' : ''}
+      ${!p.in_stock ? '<span class="type-badge">Stock Out</span>' : newBadge(p)}
     </span>
     <span class="mini-name">${esc(p.title)}</span>
     ${priceHTML(p)}
@@ -150,7 +152,7 @@ function renderSections() {
         <button class="arrow" data-slide="-1" aria-label="আগেরগুলো">‹</button>
         <button class="arrow" data-slide="1" aria-label="পরেরগুলো">›</button>
       </div>
-      <div class="sec-row${items.length < 2 ? ' single' : ''}"><div class="sec-track">${items.map(p => miniCard(p, key === 'new')).join('')}</div></div>
+      <div class="sec-row${items.length < 2 ? ' single' : ''}"><div class="sec-track">${items.map(miniCard).join('')}</div></div>
     </div></section>`;
   }).join('');
   $$('.sec-row', $('#sections')).forEach(carousel);
@@ -221,6 +223,7 @@ function layout() {
 const filters = { stock: false, sale: false, min: '', max: '', sort: '' };
 const resetFilters = () => { Object.assign(filters, { stock: false, sale: false, min: '', max: '', sort: '' }); $('#sort').value = ''; };
 const onSale = p => p.sale_price != null && p.sale_price < p.price;
+const PRICE_MAX = 5000;
 
 function renderFilters() {
   const box = (name, label) => `<label><input type="checkbox" data-f="${name}" ${filters[name] ? 'checked' : ''}>${label}</label>`;
@@ -229,17 +232,34 @@ function renderFilters() {
   $('#filters').innerHTML = `
     <div class="f-box"><h3>Availability</h3>${box('stock', 'In stock')}${box('sale', 'On discount')}</div>
     <div class="f-box"><h3>Category</h3>${links}</div>
-    <form class="f-box" id="priceForm"><h3>Price (৳)</h3>
-      <div class="f-price"><input type="number" min="0" name="min" placeholder="0" value="${esc(filters.min)}" aria-label="সর্বনিম্ন দাম"><span>to</span>
-      <input type="number" min="0" name="max" placeholder="${Math.max(0, ...products.map(finalPrice))}" value="${esc(filters.max)}" aria-label="সর্বোচ্চ দাম"></div>
-      <button class="btn full">Apply</button>
-    </form>`;
+    <div class="f-box"><h3>Price (৳)</h3>
+      <p class="range-label" id="rangeLabel"></p>
+      <div class="range">
+        <i id="rangeFill"></i>
+        <input type="range" id="rangeMin" min="0" max="${PRICE_MAX}" step="100" value="${filters.min || 0}" aria-label="সর্বনিম্ন দাম">
+        <input type="range" id="rangeMax" min="0" max="${PRICE_MAX}" step="100" value="${filters.max || PRICE_MAX}" aria-label="সর্বোচ্চ দাম">
+      </div>
+    </div>`;
   $$('[data-f]', $('#filters')).forEach(c => (c.onchange = () => { filters[c.dataset.f] = c.checked; renderGrid(); }));
-  $('#priceForm').onsubmit = e => {
-    e.preventDefault();
-    Object.assign(filters, Object.fromEntries(new FormData(e.target)));
-    renderGrid();
+  const low = $('#rangeMin'), high = $('#rangeMax');
+  const paint = () => {
+    const a = Number(low.value), b = Number(high.value);
+    $('#rangeLabel').textContent = `${tk(a)} – ${tk(b)}${b === PRICE_MAX ? '+' : ''}`;
+    Object.assign($('#rangeFill').style, { left: `${a / PRICE_MAX * 100}%`, right: `${100 - b / PRICE_MAX * 100}%` });
   };
+  [low, high].forEach(input => {
+    input.oninput = () => { // দুই হাতল যেন একটা আরেকটাকে পার না হয়
+      if (Number(low.value) > Number(high.value)) input.value = input === low ? high.value : low.value;
+      paint();
+    };
+    input.onchange = () => {
+      filters.min = Number(low.value) ? low.value : '';
+      filters.max = Number(high.value) < PRICE_MAX ? high.value : ''; // শেষ মাথায় থাকলে কোনো সীমা নেই
+      renderGrid();
+      $(`#${input.id}`).focus({ preventScroll: true });
+    };
+  });
+  paint();
 }
 $('#sort').onchange = e => { filters.sort = e.target.value; renderGrid(); };
 
@@ -260,8 +280,8 @@ function renderGrid() {
     <article class="card">
       <button class="pic" data-open="${esc(p.id)}" aria-label="${esc(p.title)}"${altImage(p)}>
         <img src="${esc(p.images[0])}" alt="${esc(p.title)}" loading="lazy">
-        ${typeBadge(p)}
-        ${!p.in_stock ? '<span class="tag out">Out of Stock</span>' : p.sale_price != null && p.sale_price < p.price ? `<span class="tag">-${Math.round((1 - p.sale_price / p.price) * 100)}%</span>` : ''}
+        ${newBadge(p)}
+        ${!p.in_stock ? '<span class="tag out">Stock Out</span>' : p.sale_price != null && p.sale_price < p.price ? `<span class="tag">-${Math.round((1 - p.sale_price / p.price) * 100)}%</span>` : ''}
       </button>
       <div class="card-body">
         <h3>${esc(p.title)}</h3>
@@ -269,7 +289,7 @@ function renderGrid() {
         <button class="btn ghost" data-open="${esc(p.id)}">View Details</button>
         ${!p.in_stock ? '<button class="btn" disabled>Out of Stock</button>'
           : p.sizes.length === 1 && p.colors.length === 1 ? `<button class="btn" data-quick="${esc(p.id)}">Add to Cart</button>`
-          : `<button class="btn" data-open="${esc(p.id)}">Select Options</button>`}
+          : `<button class="btn" data-pick="${esc(p.id)}">Add to Cart</button>`}
       </div>
     </article>`).join('') || '<p class="empty">কোনো প্রোডাক্ট পাওয়া যায়নি।</p>';
 }
@@ -466,21 +486,6 @@ function renderBlogPage() {
   </article>`;
 }
 
-async function loadProductReviews(id) {
-  let rows = [];
-  if (db) {
-    const res = await db.from('reviews').select('*').eq('is_approved', true).eq('product_id', id).order('created_at', { ascending: false }).limit(30);
-    if (res.error) console.error(res.error); else rows = res.data;
-  }
-  const box = $('#productReviews');
-  if (!box || productId() !== String(id)) return; // কাস্টমার অন্য পাতায় চলে গেছেন
-  $('#reviewCount').textContent = rows.length;
-  box.innerHTML = rows.map(r => `<div class="p-review">
-      <div class="stars">${stars(r.rating)}</div>
-      <p class="long">${esc(r.comment)}</p>
-      <small>${esc(r.name)}${r.role ? ` · ${esc(r.role)}` : ''} · ${esc(postDate(r.created_at))}</small>
-    </div>`).join('') || '<p>এই প্রোডাক্টে এখনো কোনো রিভিউ নেই।</p>';
-}
 
 function openReviewForm(forProduct) {
   openModal(`<h2>রিভিউ দিন</h2>
@@ -540,24 +545,41 @@ async function startAccount() {
     user = session?.user || null;
     if (event === 'PASSWORD_RECOVERY') recovering = true;
     if (event === 'SIGNED_OUT') form.name = form.phone = form.address = '';
-    if (before !== user?.id) setTimeout(checkFreeDelivery);
     // টোকেন রিফ্রেশে টাইপ করা ফর্ম যেন মুছে না যায়
     if (onAccountPath() && (before !== user?.id || event === 'PASSWORD_RECOVERY')) setTimeout(renderAccount);
   });
-  try { user = (await db.auth.getSession()).data.session?.user || null; } catch (e) { console.error(e); }
+  try {
+    if (session.expired()) await db.auth.signOut({ scope: 'local' });
+    user = (await db.auth.getSession()).data.session?.user || null;
+  } catch (e) { console.error(e); }
   // Google/Facebook বাটন শুধু Supabase-এ চালু করা থাকলেই দেখায়
   fetch(`${CONFIG.supabaseUrl}/auth/v1/settings?apikey=${CONFIG.supabaseAnonKey}`, { signal: AbortSignal.timeout(6000) })
     .then(r => r.json()).then(s => { providers = s.external || {}; if (onAccountPath() && !user) renderAccount(); }).catch(() => {});
 }
 
+/* মোবাইল নম্বরের অ্যাকাউন্ট ভেতরে একটি ঠিকানা হিসেবে রাখা হয় (SMS লাগে না); ডোমেইনটি এই সাইটেরই, মেইল যায় না */
+const PHONE_DOMAIN = '@phone.happy-web-blush-two.vercel.app';
+const phoneOf = v => {
+  const n = String(v).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[\s-]/g, '').replace(/^\+?88/, '');
+  return /^01[3-9]\d{8}$/.test(n) ? n : '';
+};
+const loginEmail = v => phoneOf(v) ? phoneOf(v) + PHONE_DOMAIN : /^\S+@\S+\.\S+$/.test(v.trim()) ? v.trim().toLowerCase() : '';
+const userLabel = u => u.email?.endsWith(PHONE_DOMAIN) ? u.email.slice(0, -PHONE_DOMAIN.length) : u.email;
+
 const authMessage = error => ({
-  invalid_credentials: 'ইমেইল বা পাসওয়ার্ড ভুল।',
+  invalid_credentials: 'মোবাইল/ইমেইল বা পাসওয়ার্ড ভুল।',
   email_not_confirmed: 'আগে ইমেইলে পাঠানো লিংকে চাপ দিয়ে অ্যাকাউন্ট কনফার্ম করুন।',
-  user_already_exists: 'এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন।',
+  user_already_exists: 'এই মোবাইল/ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন।',
   weak_password: 'আরও শক্ত পাসওয়ার্ড দিন।',
-  email_address_not_authorized: 'এখন ইমেইল পাঠানো যাচ্ছে না। WhatsApp-এ আমাদের জানান।',
+  email_address_not_authorized: 'এখন অ্যাকাউন্ট খোলা যাচ্ছে না। WhatsApp-এ আমাদের জানান।',
   over_email_send_rate_limit: 'অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার করুন।'
 }[error.code] || error.message);
+
+/* "Remember me" বন্ধ থাকলে ব্রাউজার বন্ধ করে ফিরলে লগআউট */
+const session = {
+  set(remember) { try { localStorage.setItem('simorina-remember', remember ? '1' : '0'); sessionStorage.setItem('simorina-open', '1'); } catch {} },
+  expired() { try { return localStorage.getItem('simorina-remember') === '0' && !sessionStorage.getItem('simorina-open'); } catch { return false; } }
+};
 
 const helpHTML = () => `<div class="sheet"><a href="${esc($('#waFloat').href)}" target="_blank" rel="noopener">WhatsApp-এ মেসেজ করুন</a><a href="tel:${esc(CONFIG.phone)}">কল করুন: ${esc(CONFIG.phone)}</a></div>
   <button class="link" data-policy="privacy">Privacy policy</button> <button class="link" data-policy="return">Return Policy</button>`;
@@ -571,22 +593,32 @@ function renderAccount() {
 
   const signup = authMode === 'signup';
   const social = Object.entries(PROVIDERS).filter(([k]) => providers[k]);
-  page.innerHTML = `<div class="panel narrow">
-    <div class="tabs"><button data-mode="login" class="${signup ? '' : 'on'}">লগইন</button><button data-mode="signup" class="${signup ? 'on' : ''}">রেজিস্ট্রেশন</button></div>
-    ${social.map(([k, v]) => `<button class="btn full social ${k}" data-oauth="${k}">${v} দিয়ে চালিয়ে যান</button>`).join('')}
-    ${social.length ? '<p class="or">অথবা ইমেইল দিয়ে</p>' : ''}
+  const eye = '<button type="button" class="eye" aria-label="পাসওয়ার্ড দেখান"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>';
+  const pass = (name, label, extra = '') => `<div class="field"><div class="row"><label for="au-${name}">${label}</label>${extra}</div>
+    <div class="pass"><input id="au-${name}" type="password" name="${name}" autocomplete="${signup ? 'new-password' : 'current-password'}">${eye}</div></div>`;
+  page.innerHTML = `<div class="auth">
+    <h1>${signup ? 'Create your account' : 'Welcome back'}</h1>
+    <p class="auth-sub">${signup ? 'Shop faster and track your orders' : 'Sign in to your account'}</p>
     <form class="form" id="authForm" novalidate>
-      ${signup ? '<label>আপনার নাম<input type="text" name="name" maxlength="80" autocomplete="name"></label>' : ''}
-      <label>ইমেইল (Gmail ইত্যাদি)<input type="email" name="email" autocomplete="email" placeholder="you@gmail.com"></label>
-      <label>পাসওয়ার্ড<input type="password" name="password" autocomplete="${signup ? 'new-password' : 'current-password'}"></label>
+      ${signup ? '<div class="field"><label for="au-name">Full name</label><input id="au-name" type="text" name="name" maxlength="80" autocomplete="name"></div>' : ''}
+      <div class="field"><label for="au-id">Mobile number or email</label><input id="au-id" type="text" name="id" autocomplete="username" placeholder="01XXXXXXXXX or you@example.com"></div>
+      ${pass('password', 'Password', signup ? '' : '<button type="button" class="forgot" id="forgot">Forgot password?</button>')}
+      ${signup ? pass('confirm', 'Confirm password') : '<label class="remember"><input type="checkbox" name="remember" checked> Remember me</label>'}
       <p class="error" id="authError" role="alert"></p>
-      <button class="btn full">${signup ? 'অ্যাকাউন্ট খুলুন' : 'লগইন করুন'}</button>
+      <button class="btn-gold">${signup ? 'Create account' : 'Sign in'}</button>
     </form>
-    ${signup ? '' : '<button class="link" id="forgot">পাসওয়ার্ড ভুলে গেছেন?</button>'}
-    <p>অর্ডার করতে অ্যাকাউন্ট বাধ্যতামূলক নয়। তবে লগইন করে প্রথম অর্ডার করলে ডেলিভারি চার্জ ফ্রি।</p>${helpHTML()}</div>`;
+    ${social.length ? '<p class="or">অথবা</p>' : ''}
+    ${social.map(([k, v]) => `<button class="btn full social ${k}" data-oauth="${k}">${v} দিয়ে চালিয়ে যান</button>`).join('')}
+    <p class="auth-switch">${signup ? 'Already have an account?' : 'New customer?'} <button type="button" data-mode="${signup ? 'login' : 'signup'}">${signup ? 'Sign in' : 'Create an account'}</button></p>
+    ${helpHTML()}</div>`;
 
   $$('[data-mode]', page).forEach(b => (b.onclick = () => { authMode = b.dataset.mode; renderAccount(); }));
+  $$('.eye', page).forEach(b => (b.onclick = () => {
+    const input = b.previousElementSibling;
+    input.type = input.type === 'password' ? 'text' : 'password';
+  }));
   $$('[data-oauth]', page).forEach(b => (b.onclick = async () => {
+    session.set(true);
     const { error } = await db.auth.signInWithOAuth({ provider: b.dataset.oauth, options: { redirectTo: `${location.origin}/account` } });
     if (error) $('#authError').textContent = authMessage(error);
   }));
@@ -594,24 +626,30 @@ function renderAccount() {
   const values = () => Object.fromEntries(new FormData(f));
   f.onsubmit = async e => {
     e.preventDefault();
-    const v = values(), email = v.email.trim(), button = $('button.btn', f);
+    const v = values(), email = loginEmail(v.id), phone = phoneOf(v.id), button = $('.btn-gold', f);
     if (signup && v.name.trim().length < 2) return say('আপনার নাম লিখুন।');
-    if (!/^\S+@\S+\.\S+$/.test(email)) return say('সঠিক ইমেইল দিন।');
+    if (!email) return say('সঠিক মোবাইল নম্বর বা ইমেইল দিন।');
     if (v.password.length < (signup ? 8 : 1)) return say(signup ? 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের দিন।' : 'পাসওয়ার্ড দিন।');
+    if (signup && v.password !== v.confirm) return say('দুই ঘরের পাসওয়ার্ড মিলছে না।');
     button.disabled = true; say('');
+    session.set(signup || !!v.remember);
     const { data, error } = signup
-      ? await db.auth.signUp({ email, password: v.password, options: { data: { full_name: v.name.trim() }, emailRedirectTo: `${location.origin}/account` } })
+      ? await db.auth.signUp({ email, password: v.password, options: { data: { full_name: v.name.trim(), ...(phone ? { phone } : {}) }, emailRedirectTo: `${location.origin}/account` } })
       : await db.auth.signInWithPassword({ email, password: v.password });
     button.disabled = false;
-    if (error) return say(authMessage(error));
-    if (!data.session) { f.innerHTML = '<p>আপনার ইমেইলে একটি লিংক পাঠানো হয়েছে। লিংকে চাপ দিয়ে তারপর লগইন করুন।</p>'; return; }
+    if (error) return say(phone && signup && /email/.test(error.code || '') ? 'এখন মোবাইল নম্বর দিয়ে অ্যাকাউন্ট খোলা যাচ্ছে না। ইমেইল দিয়ে খুলুন।' : authMessage(error));
+    if (!data.session) {
+      if (phone) return say('এখন মোবাইল নম্বর দিয়ে অ্যাকাউন্ট খোলা যাচ্ছে না। ইমেইল দিয়ে খুলুন।');
+      f.innerHTML = '<p>আপনার ইমেইলে একটি লিংক পাঠানো হয়েছে। লিংকে চাপ দিয়ে তারপর লগইন করুন।</p>'; return;
+    }
     user = data.session.user;
     renderAccount();
   };
   const forgot = $('#forgot');
   if (forgot) forgot.onclick = async () => {
-    const email = values().email.trim();
-    if (!email) return say('আগে উপরে আপনার ইমেইল লিখুন।');
+    const id = values().id.trim(), email = loginEmail(id);
+    if (!email) return say('আগে উপরে আপনার ইমেইল বা মোবাইল নম্বর লিখুন।');
+    if (phoneOf(id)) return say(`মোবাইল অ্যাকাউন্টের পাসওয়ার্ড বদলাতে ${CONFIG.phone} নম্বরে যোগাযোগ করুন।`);
     const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/account` });
     say(error ? authMessage(error) : 'পাসওয়ার্ড বদলানোর লিংক ইমেইলে পাঠানো হয়েছে।');
   };
@@ -631,7 +669,7 @@ function renderNewPassword() {
 
 async function renderProfile() {
   const page = $('#accountPage'), me = user.user_metadata || {};
-  page.innerHTML = `<div class="panel narrow"><h2>আমার অ্যাকাউন্ট</h2><p>${esc(user.email)}</p>
+  page.innerHTML = `<div class="panel narrow"><h2>আমার অ্যাকাউন্ট</h2><p>${esc(userLabel(user))}</p>
       <form class="form" id="profileForm">
         <label>নাম<input type="text" name="full_name" maxlength="80" value="${esc(me.full_name || me.name)}"></label>
         <label>মোবাইল<input type="tel" name="phone" maxlength="20" value="${esc(me.phone)}"></label>
@@ -698,7 +736,6 @@ function route() {
   layout();
   document.title = 'SIMORINA FASHION — লেডিস থ্রি-পিস';
   if (single) openProduct(id); else page.innerHTML = '';
-  renderPromo();
   if (onBlogPath()) renderBlogPage();
   if (onAccountPath()) renderAccount();
   if (/^\/privacy\/?$/.test(location.pathname)) openPolicy('privacy');
@@ -748,7 +785,7 @@ function openProduct(id) {
 
   page.innerHTML = `<p class="crumbs"><a href="/" data-nav>Home</a> › ${esc(p.title)}</p><div class="detail">
     <div>
-      <div class="zoom" id="zoom"><img src="${esc(p.images[0])}" alt="${esc(p.title)}">${typeBadge(p)}</div>
+      <div class="zoom" id="zoom"><img src="${esc(p.images[0])}" alt="${esc(p.title)}"></div>
       <div class="thumbs">${p.images.map((s, i) => `<button data-thumb="${esc(s)}" class="${i ? '' : 'on'}"><img src="${esc(s)}" alt="ছবি ${i + 1}"></button>`).join('')}</div>
     </div>
     <div class="info">
@@ -763,7 +800,6 @@ function openProduct(id) {
       <p class="error" id="pickError"></p>
       <button class="btn ghost full" data-add ${p.in_stock ? '' : 'disabled'}>Add to Cart</button>
       <button class="btn full" data-buy ${p.in_stock ? '' : 'disabled'}>Buy Now</button>
-      <p class="free-note" data-free-note>${freeNote()}</p>
       <details class="acc" open><summary>প্রোডাক্ট ডিটেইলস</summary>
         <dl>
           ${[['ধরন', typeOf(p)], ['ফেব্রিক', p.fabric], ['কাজ', p.work], ['রং', p.colors.join(', ')], ['সাইজ', p.sizes.join(', ')]]
@@ -777,13 +813,8 @@ function openProduct(id) {
           <li>কাজ ও প্রিন্টের অবস্থান প্রতিটি পিসে সামান্য আলাদা হতে পারে।</li>
         </ul>
       </details>
-      <details class="acc"><summary>User Reviews <span id="reviewCount">0</span></summary>
-        <div id="productReviews">লোড হচ্ছে...</div>
-        <button type="button" class="btn ghost" data-review="${esc(p.id)}">রিভিউ দিন</button>
-      </details>
     </div>
   </div>${relatedHTML(p)}`;
-  loadProductReviews(p.id);
 
   const zoom = $('#zoom'), big = $('img', zoom);
   const move = e => {
@@ -823,7 +854,7 @@ function openProduct(id) {
 function addToCart(p, { size, color, qty }) {
   const found = cart.find(i => i.product_id === p.id && i.size === size && i.color === color);
   if (found) found.qty = Math.min(20, found.qty + qty);
-  else cart.push({ product_id: p.id, name: p.title, image: p.images[0], size, color, qty, price: finalPrice(p) });
+  else cart.push({ product_id: p.id, type: typeOf(p), name: p.title, image: p.images[0], size, color, qty, price: finalPrice(p) });
   saveCart();
 }
 function saveCart() {
@@ -834,36 +865,14 @@ function saveCart() {
 function syncCart() {
   cart = cart.flatMap(i => {
     const p = products.find(x => x.id === i.product_id);
-    return p && p.in_stock && p.sizes.includes(i.size) && p.colors.includes(i.color) ? [{ ...i, price: finalPrice(p), name: p.title, image: p.images[0] }] : [];
+    return p && p.in_stock && p.sizes.includes(i.size) && p.colors.includes(i.color) ? [{ ...i, price: finalPrice(p), name: p.title, image: p.images[0], type: typeOf(p) }] : [];
   });
   saveCart();
 }
 
 const form = { name: '', phone: '', address: '', area: '' };
-let freeDelivery = false;
 const feeText = fee => fee ? tk(fee) : 'ফ্রি 🎉';
 
-/* লগইন করা কাস্টমারের প্রথম অর্ডারে ডেলিভারি ফ্রি। চূড়ান্ত হিসাব ডেটাবেসই করে। */
-function renderPromo() {
-  const promo = $('#promo');
-  // অ্যাডমিন, ব্লগ ও অ্যাকাউন্ট পাতায় দরকার নেই
-  promo.hidden = !!productId() || onBlogPath() || onAccountPath() || (!!user && !freeDelivery);
-  promo.textContent = user ? '🎉 আপনার প্রথম অর্ডারে ডেলিভারি চার্জ ফ্রি!' : '🎉 প্রথমবার রেজিস্ট্রেশন / লগইন করে অর্ডার করলে ডেলিভারি ফ্রি →';
-  $$('[data-free-note]').forEach(el => (el.innerHTML = freeNote()));
-}
-
-async function checkFreeDelivery() {
-  let free = false;
-  if (db && user) {
-    const { data, error } = await db.from('orders').select('status').eq('user_id', user.id);
-    free = !error && !data.some(o => o.status !== 'Cancelled');
-  }
-  freeDelivery = free;
-  if ($('#totals')) $('#totals').innerHTML = totalsHTML();
-  renderPromo();
-}
-const freeNote = () => freeDelivery ? '🎉 আপনার প্রথম অর্ডারে ডেলিভারি চার্জ ফ্রি'
-  : user ? '' : '<a href="/account" data-nav>অ্যাকাউন্টে লগইন করুন</a> — প্রথম অর্ডারে ডেলিভারি চার্জ ফ্রি';
 const drawerHead = title => `<div class="head"><h2>${title}</h2><button class="close" data-close aria-label="বন্ধ করুন">×</button></div>`;
 
 let coupon = null; // { code, discount, subtotal }
@@ -883,7 +892,6 @@ async function applyCoupon() {
 function totals() {
   const subtotal = cart.reduce((n, i) => n + i.price * i.qty, 0);
   let fee = DELIVERY[form.area]?.fee;
-  if (fee !== undefined && freeDelivery) fee = 0;
   const discount = coupon && coupon.subtotal === subtotal ? coupon.discount : 0;
   return { subtotal, fee, discount, total: subtotal - discount + (fee || 0) };
 }
@@ -903,7 +911,7 @@ function renderCart() {
       <img src="${esc(i.image)}" alt="">
       <div>
         <b>${esc(i.name)}</b>
-        <div>Size: ${esc(i.size)} · Color: ${esc(i.color)}</div>
+        <div>${i.type && i.type !== i.size ? `${esc(i.type)} · ` : ''}Size: ${esc(i.size)} · Color: ${esc(i.color)}</div>
         <div class="row">
           <span class="qty"><button data-inc="${n}" data-by="-1">−</button><span>${i.qty}</span><button data-inc="${n}" data-by="1">+</button></span>
           <b>${tk(i.price * i.qty)}</b>
@@ -921,10 +929,10 @@ function renderCart() {
       <label>কুপন কোড (থাকলে)<input type="text" name="coupon" maxlength="30" value="${esc(form.coupon || '')}" style="text-transform:uppercase"></label>
       <button type="button" class="btn ghost" id="couponBtn">কুপন প্রয়োগ করুন</button>
       <p class="free-note" id="couponNote" role="status"></p>
-      <p class="free-note" id="freeNote" data-free-note>${freeNote()}</p>
       <div class="totals" id="totals">${totalsHTML()}</div>
       <p class="error" id="formError" role="alert"></p>
-      <button class="btn wa full" id="confirm">Confirm Order on WhatsApp</button>
+      <button class="btn full" id="confirm">Confirm Order</button>
+      <button type="button" class="btn ghost full" id="waOrder">WhatsApp</button>
     </form>`;
 
   const f = $('#checkout');
@@ -933,6 +941,7 @@ function renderCart() {
     $('#totals').innerHTML = totalsHTML();
   };
   f.onsubmit = e => { e.preventDefault(); placeOrder(); };
+  $('#waOrder').onclick = () => placeOrder(true);
   $('#couponBtn').onclick = applyCoupon;
   if (form.coupon) applyCoupon(); // পরিমাণ বদলালে ছাড় আবার হিসাব
 }
@@ -941,14 +950,13 @@ function openCart() {
   form.name ||= me.full_name || me.name || '';
   form.phone ||= me.phone || '';
   form.address ||= me.address || '';
-  if (!user) freeDelivery = false;
   renderCart();
-  checkFreeDelivery(); $('#drawer').classList.add('open'); showLayer(); }
+  $('#drawer').classList.add('open'); showLayer(); }
 
 /* ---------- order ---------- */
 const orderCode = () => '#ORD-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), n => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n % 32]).join('');
 
-async function placeOrder() {
+async function placeOrder(viaWhatsApp) {
   const phone = form.phone.replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[\s-]/g, '').replace(/^\+?88/, '');
   const error = form.name.trim().length < 2 ? 'আপনার নাম লিখুন।'
     : !/^01[3-9]\d{8}$/.test(phone) ? 'সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন।'
@@ -957,24 +965,25 @@ async function placeOrder() {
   $('#formError').textContent = error;
   if (error) return;
 
-  const button = $('#confirm');
-  button.disabled = true; button.textContent = 'অপেক্ষা করুন...';
+  const button = $(viaWhatsApp ? '#waOrder' : '#confirm'), label = button.textContent;
+  const busy = on => { $('#confirm').disabled = $('#waOrder').disabled = on; button.textContent = on ? 'অপেক্ষা করুন...' : label; };
+  const fail = text => { busy(false); $('#formError').textContent = text; };
+  busy(true);
 
   if ((form.coupon || '').trim()) {
     await applyCoupon();
     if (!coupon) {
-      button.disabled = false; button.textContent = 'Confirm Order on WhatsApp';
-      $('#formError').textContent = 'কুপনটি প্রযোজ্য নয়। কুপনের ঘর খালি করে আবার চেষ্টা করুন।';
-      return;
+      return fail('কুপনটি প্রযোজ্য নয়। কুপনের ঘর খালি করে আবার চেষ্টা করুন।');
     }
   }
   const t = totals();
   const order = {
     order_code: orderCode(), customer_name: form.name.trim(), phone, address: form.address.trim(), delivery_area: form.area,
-    items: cart.map(({ image, ...i }) => i), subtotal: t.subtotal, delivery_charge: t.fee, total: t.total,
+    items: cart.map(({ image, type, ...i }) => i), subtotal: t.subtotal, delivery_charge: t.fee, total: t.total,
     ...(t.discount ? { coupon_code: coupon.code, discount: t.discount } : {})
   };
 
+  let saved_ok = false;
   if (db) {
     try {
       let result;
@@ -984,20 +993,16 @@ async function placeOrder() {
         order.order_code = orderCode();
       }
       if (result.error?.message.includes('unavailable')) {
-        button.disabled = false; button.textContent = 'Confirm Order on WhatsApp';
-        $('#formError').textContent = 'কার্টের একটি পণ্য আর স্টকে নেই। পেজ রিফ্রেশ করুন।';
-        return;
+        return fail('কার্টের একটি পণ্য আর স্টকে নেই। পেজ রিফ্রেশ করুন।');
       }
       if (result.error?.message.includes('invalid coupon')) {
-        button.disabled = false; button.textContent = 'Confirm Order on WhatsApp';
-        $('#formError').textContent = 'কুপনটি আর প্রযোজ্য নয়।';
-        return;
+        return fail('কুপনটি আর প্রযোজ্য নয়।');
       }
-      // অন্য সমস্যা হলেও অর্ডার আটকাবে না, WhatsApp-এ পৌঁছাবে
+      saved_ok = !result.error;
+      // অন্য সমস্যা হলেও WhatsApp-এর অর্ডার আটকাবে না
       if (result.error) {
         console.error(result.error);
-        // সেভ না হলে ছাড় বা ফ্রি ডেলিভারি নিশ্চিত করা যায় না
-        if (freeDelivery) order.delivery_charge = DELIVERY[form.area].fee;
+        // সেভ না হলে ছাড় নিশ্চিত করা যায় না
         delete order.discount;
         order.total = order.subtotal + order.delivery_charge;
       } else if (user) {
@@ -1007,6 +1012,8 @@ async function placeOrder() {
       }
     } catch (e) { console.error(e); }
   }
+  // "Confirm Order" শুধু তখনই সফল, যখন অর্ডার সত্যিই জমা হয়েছে
+  if (!viaWhatsApp && !saved_ok) return fail('অর্ডারটি জমা হয়নি। নিচের WhatsApp বাটনে চাপ দিয়ে পাঠান।');
 
   const message = [
     `🛍️ নতুন অর্ডার — SIMORINA FASHION`,
@@ -1020,7 +1027,6 @@ async function placeOrder() {
   const url = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(message)}`;
 
   cart = []; saveCart();
-  freeDelivery = false;
   coupon = null; form.coupon = '';
   $('#drawer').innerHTML = drawerHead('অর্ডার') + `
     <div class="success">
@@ -1028,13 +1034,14 @@ async function placeOrder() {
       <h2>ধন্যবাদ!</h2>
       <p>আপনার অর্ডার আইডি <b>${order.order_code}</b></p>
       <p>ডেলিভারি চার্জ: <b>${feeText(order.delivery_charge)}</b> · মোট: <b>${tk(order.total)}</b></p>
-      <p>অর্ডারটি নিশ্চিত করতে WhatsApp-এ মেসেজটি <b>Send</b> করুন।</p>
+      <p>${viaWhatsApp ? 'অর্ডারটি নিশ্চিত করতে WhatsApp-এ মেসেজটি <b>Send</b> করুন।' : 'আপনার অর্ডার জমা হয়েছে। আমরা শিগগিরই ফোন করে জানাব।'}</p>
       <p id="waCount" role="status"></p>
       <a class="btn wa" id="waOpen" href="${esc(url)}" target="_blank" rel="noopener">WhatsApp খুলুন</a>
       <button class="btn ghost" data-close>আরও কেনাকাটা করুন</button>
     </div>`;
+  if (!viaWhatsApp) return;
   // কাস্টমার অর্ডার আইডি দেখার সময় পান; তারপর একই ট্যাবে WhatsApp খোলে (Facebook-এর ভেতরের ব্রাউজারে popup আটকে যায়)
-  let left = 8;
+  let left = 3;
   const note = $('#waCount');
   const tick = () => {
     if (!note.isConnected || !$('#drawer').classList.contains('open')) return clearInterval(timer);
@@ -1557,7 +1564,7 @@ function mobileAction(name) {
 }
 /* বাম দিক থেকে স্লাইড হয়ে আসা মেনু */
 function openMenu() {
-  const name = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email;
+  const name = user?.user_metadata?.full_name || user?.user_metadata?.name || (user && userLabel(user));
   const d = $('#menuDrawer');
   d.innerHTML = `
     <div class="menu-head">
@@ -1580,7 +1587,7 @@ document.addEventListener('click', e => {
 
 /* ---------- events ---------- */
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-cat],[data-open],[data-quick],[data-close],[data-inc],[data-remove],[data-policy],[data-cta],#cartBtn,#overlay');
+  const t = e.target.closest('[data-cat],[data-open],[data-quick],[data-pick],[data-close],[data-inc],[data-remove],[data-policy],[data-cta],#cartBtn,#overlay');
   if (!t) return;
   const d = t.dataset;
   if (d.cat) {
@@ -1589,6 +1596,9 @@ document.addEventListener('click', e => {
     const p = products.find(x => String(x.id) === d.quick);
     addToCart(p, { size: p.sizes[0], color: p.colors[0], qty: 1 });
     toast('কার্টে যোগ হয়েছে ✓');
+  } else if (d.pick) {
+    go(`/product/${encodeURIComponent(d.pick)}`);
+    toast('সাইজ ও রং বেছে Add to Cart চাপুন');
   } else if (d.open) go(`/product/${encodeURIComponent(d.open)}`);
   else if (t.id === 'cartBtn') openCart();
   else if (t.id === 'overlay' || 'close' in d) closeAll();
@@ -1636,7 +1646,6 @@ window.addEventListener('hashchange', e => { if ([e.oldURL, e.newURL].some(u => 
   }
   await startAccount();
   loadFees();
-  checkFreeDelivery();
   loadCommunity();
   products = await loadProducts();
   syncCart(); renderSections();

@@ -116,7 +116,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>ছবি</th><th>নাম</th><th>দাম</th><th>ধরন</th><th>SKU</th><th>কালার</th><th>স্টক</th><th>অ্যাকশন</th></tr></thead>
+            <thead><tr><th>ছবি</th><th>নাম</th><th>দাম</th><th>জেন্ডার</th><th>স্টিচিং</th><th>SKU</th><th>কালার</th><th>স্টক</th><th>অ্যাকশন</th></tr></thead>
             <tbody id="productsBody"><tr><td colspan="8" style="text-align:center;color:#8a7a7e;padding:26px">লোড হচ্ছে...</td></tr></tbody>
           </table>
         </div>
@@ -247,6 +247,12 @@
     <form id="productForm">
       <input type="hidden" id="editProductId">
       <div class="form-group"><label>নাম *</label><input id="pTitle" required></div>
+      <div class="form-row">
+        <div class="form-group"><label>জেন্ডার *</label>
+          <select id="pGender" required><option value="women">Women / Ladies</option><option value="kids">Kids (বাচ্চা)</option></select></div>
+        <div class="form-group"><label>স্টিচিং *</label>
+          <select id="pStitching" required><option value="unstitched">Unstitched</option><option value="stitched">Stitched</option><option value="both">Both</option></select></div>
+      </div>
       <div class="form-row">
         <div class="form-group"><label>দাম (৳) *</label><input id="pPrice" type="number" required min="0"></div>
         <div class="form-group"><label>সেল প্রাইস</label><input id="pSalePrice" type="number" min="0"></div>
