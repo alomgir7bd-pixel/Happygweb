@@ -15,11 +15,13 @@ module.exports = async (req, res) => {
       : `products?id=eq.${id}&select=title,work,fabric,price,sale_price,images`);
     if (item) {
       const image = blog ? item.image_url : item.images?.[0];
+      // v: ছবি বদলালে Facebook যেন নতুন ছবিটি নেয়
+      const version = String(image || '').split('/').pop().slice(0, 40);
       const meta = {
         'og:title': `${item.title} — SIMORINA FASHION`,
         'og:description': blog ? item.body.slice(0, 160) : `৳${item.sale_price ?? item.price} · ${[item.fabric, item.work].filter(Boolean).join(' · ')}`.slice(0, 160),
         'og:url': `${SITE}/${blog ? 'blog' : 'product'}/${id}`,
-        ...(image && { 'og:image': new URL(image, `${SITE}/`).href })
+        ...(image && { 'og:image': `${SITE}/api/og?type=${blog ? 'blog' : 'product'}&id=${id}&v=${encodeURIComponent(version)}` })
       };
       for (const [key, value] of Object.entries(meta)) {
         html = html.replace(new RegExp(`(<meta property="${key}" content=")[^"]*(")`), (_, a, b) => a + esc(value) + b);

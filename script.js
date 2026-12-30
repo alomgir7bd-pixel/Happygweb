@@ -1220,3 +1220,12 @@ document.addEventListener('click', e => {
 if ('IntersectionObserver' in window) {
   new IntersectionObserver(([e]) => document.body.classList.toggle('at-foot', e.isIntersecting)).observe($('.footer-bar .copy'));
 }
+
+/* নিচে স্ক্রল করলে ভাসমান বাটন কিছুটা সরে যায়, ওপরে উঠলে ফিরে আসে */
+let lastY = window.scrollY;
+window.addEventListener('scroll', () => {
+  const y = Math.max(0, window.scrollY);
+  if (Math.abs(y - lastY) < 8) return;
+  document.body.classList.toggle('scroll-down', y > lastY && y > 120);
+  lastY = y;
+}, { passive: true });

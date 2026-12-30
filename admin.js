@@ -82,22 +82,34 @@ function doPrint(html, pageSize, margin){
 }
 
 // ================== ইমেজ আপলোড ==================
-async function shrink(file, max = 1600, target = Infinity){
+async function shrink(file, max = 1600, target = 200 * 1024){
   try {
     const bmp = await createImageBitmap(file);
-    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    const c = Object.assign(document.createElement('canvas'), { width:Math.round(bmp.width * k), height:Math.round(bmp.height * k) });
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
     let blob;
-    for (const q of [.82, .72, .6]) {
-      blob = await new Promise(r => c.toBlob(r, 'image/webp', q));
-      if (!blob || blob.size <= target) break;
+    /* লক্ষ্যের মধ্যে না আসা পর্যন্ত আগে মান, তারপর মাপ কমানো হয় */
+    for (const side of [max, 1400, 1200, 1000, 800]) {
+      const k = Math.min(1, side / Math.max(bmp.width, bmp.height));
+      const c = Object.assign(document.createElement('canvas'), { width:Math.round(bmp.width * k), height:Math.round(bmp.height * k) });
+      const g = c.getContext('2d');
+      const draw = () => g.drawImage(bmp, 0, 0, c.width, c.height);
+      const save = (type, q) => new Promise(r => c.toBlob(r, type, q));
+      draw();
+      for (const q of [.82, .72, .62]) {
+        blob = await save('image/webp', q);
+        if (blob?.type !== 'image/webp') { // কিছু iPhone ব্রাউজার WebP বানাতে পারে না
+          g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); draw();
+          blob = await save('image/jpeg', q);
+        }
+        if (blob && blob.size <= target) break;
+      }
+      if (blob && blob.size <= target) break;
     }
-    return blob?.type === 'image/webp' && blob.size < file.size ? new File([blob], 'image.webp', { type:'image/webp' }) : file;
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], blob.type === 'image/webp' ? 'image.webp' : 'image.jpg', { type:blob.type });
   } catch { return file; }
 }
 async function uploadImage(original, bucket){
-  const file = await shrink(original, 1600, bucket === 'hero-banners' ? 130 * 1024 : Infinity);
+  const file = await shrink(original, 1600, bucket === 'hero-banners' ? 130 * 1024 : 200 * 1024);
   if (file.size > 5 * 1024 * 1024) throw new Error('ছবি ৫ MB-এর কম হতে হবে');
   const ext = { 'image/webp':'webp', 'image/png':'png' }[file.type] || 'jpg';
   const path = `${crypto.randomUUID()}.${ext}`;
