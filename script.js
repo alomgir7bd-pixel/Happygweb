@@ -731,7 +731,7 @@ function route() {
   renderTabs(); renderGrid();
   page.hidden = !single;
   $('#accountPage').hidden = !onAccountPath();
-  $('#hero').hidden = onProductPath() || onBlogPath() || onAccountPath(); // /product/ — শুধু সব প্রোডাক্টের তালিকা
+  $('#hero').hidden = onProductPath() || onBlogPath() || onAccountPath() || view.category !== 'all'; // ব্যানার শুধু হোমপেজে, গ্যালারি পেজে নয়
   $('#blogPage').hidden = !onBlogPath();
   layout();
   document.title = 'SIMORINA FASHION — লেডিস থ্রি-পিস';
@@ -1203,6 +1203,7 @@ document.addEventListener('click', e => {
   }
   $('#contactInfo').innerHTML = ['SIMORINA FASHION', CONFIG.email, `Call us: ${CONFIG.phone}`, CONFIG.address].filter(Boolean).map(esc).join('<br>');
   renderTabs(); saveCart();
+  if (pathCategory() !== 'all') $('#hero').hidden = true;
   if (onProductPath() || onBlogPath() || onAccountPath()) { $('#hero').hidden = true; $('#products').hidden = !onProductPath() || !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
   loadHero(); // ব্যানার সবার আগে
   db = await loadSupabase();

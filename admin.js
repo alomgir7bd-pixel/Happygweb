@@ -369,7 +369,7 @@ $('#productForm').addEventListener('submit', async e => {
     $('#pCategories input[value="kids"]').checked = $('#pGender').value === 'kids';
     const payload = {
       title: $('#pTitle').value.trim(), price, sale_price: sale,
-      sku: $('#pSku').value.trim() || null,
+      sku: $('#pSku').value.trim(),
       gender: $('#pGender').value, stitching: $('#pStitching').value,
       fabric: $('#pFabric').value.trim(),
       work: $('#pWork').value.trim(),
@@ -996,7 +996,7 @@ $('#couponForm').addEventListener('submit', async e => {
     code: $('#cCode').value.trim().toUpperCase(),
     discount_type: $('#cType').value, discount_value: Number($('#cValue').value),
     min_order: Number($('#cMinOrder').value || 0),
-    max_uses: $('#cMaxUses').value ? Number($('#cMaxUses').value) : null,
+    max_uses: Number($('#cMaxUses').value) > 0 ? Math.trunc(Number($('#cMaxUses').value)) : null,
     expiry_date: $('#cExpiry').value || null, active: $('#cActive').checked
   };
   try {
@@ -1453,7 +1453,7 @@ $('#importFile').onchange = async e => {
       have.add(title);
       const sale = Number(r['সেল']) || null;
       /* ছবি ছাড়া প্রোডাক্ট বিক্রি না হয়, তাই স্টক বন্ধ অবস্থায় যোগ হয় */
-      add.push({ title, price: Math.round(price), sale_price: sale && sale < price ? Math.round(sale) : null, sku:String(r['SKU']||'').trim() || null,
+      add.push({ title, price: Math.round(price), sale_price: sale && sale < price ? Math.round(sale) : null, sku:String(r['SKU']||'').trim(),
         gender:/kid/i.test(r['জেন্ডার']) ? 'kids' : 'women', stitching:({ stitched:'stitched', both:'both' })[String(r['স্টিচিং']).trim().toLowerCase()] || 'unstitched',
         fabric:String(r['ফেব্রিক']||''), work:String(r['কাজ']||''), categories:listOf(r['ক্যাটাগরি']).map(x => x.toLowerCase()),
         colors:listOf(r['কালার']), sizes:listOf(r['সাইজ']), images:['assets/images/brand/logo.png'], in_stock:false });
