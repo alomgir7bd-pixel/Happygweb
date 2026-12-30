@@ -343,3 +343,6 @@ html.dark .btn-primary,html.dark .quick button{background:#a95e6a}
 .thumbs button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--danger);color:#fff;cursor:pointer;font-size:.7rem}
 
 .export-bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+
+#printArea .slip-4x4{break-after:page}
+#printArea .slip-4x4:last-child{break-after:auto}

@@ -8,6 +8,8 @@ const CONFIG = {
   address: 'ঢাকা, বাংলাদেশ',
   facebook: 'https://facebook.com/',  // আপনার পেজের লিংক
   instagram: 'https://instagram.com/',
+  tiktok: '',                         // লিংক দিলে ফুটারে আইকন দেখাবে
+  youtube: '',
   messenger: '',                      // যেমন https://m.me/আপনার-পেজ — খালি থাকলে নীল বাটন facebook লিংকে যাবে
   // Supabase → Project Settings → API থেকে। খালি থাকলে নিচের ডেমো প্রোডাক্ট দেখাবে।
   // এখানে শুধু "anon / publishable" key দিন, কখনো service_role / secret key নয়।
@@ -19,7 +21,7 @@ const DELIVERY = { inside: { label: 'ঢাকার ভেতরে', fee: 80 }
 
 const POLICIES = {
   return: ['রিটার্ন পলিসি', 'পণ্য হাতে পাওয়ার সময় চেক করে নিন। ভুল বা ত্রুটিপূর্ণ পণ্য পেলে ৩ দিনের মধ্যে WhatsApp-এ জানান। ব্যবহার করা বা ধোয়া পণ্য ফেরত নেওয়া হয় না।'],
-  delivery: ['ডেলিভারি পলিসি', 'ঢাকার ভেতরে ডেলিভারি চার্জ ৳৮০, ঢাকার বাইরে ৳১৫০। অ্যাকাউন্টে লগইন করে প্রথম অর্ডার করলে ডেলিভারি চার্জ ফ্রি (একই ফোন নম্বরে আগে অর্ডার থাকলে প্রযোজ্য নয়)। সাধারণত ঢাকায় ১–৩ দিন এবং ঢাকার বাইরে ৩–৫ দিন সময় লাগে।'],
+  delivery: ['ডেলিভারি পলিসি', 'ঢাকার ভেতরে ডেলিভারি চার্জ ৳৮০, ঢাকার বাইরে ৳১৫০। সাধারণত ঢাকায় ১–৩ দিন এবং ঢাকার বাইরে ৩–৫ দিন সময় লাগে।'],
   about: ['About us', 'SIMORINA FASHION — ঢাকা থেকে লেডিস থ্রি-পিস। এমব্রয়ডারি, প্রিন্ট আর পার্টি ওয়্যার, সারা বাংলাদেশে ডেলিভারি।'],
   faq: ['FAQs', '<b>কীভাবে অর্ডার করব?</b><br>প্রোডাক্ট কার্টে যোগ করে নাম, ফোন ও ঠিকানা দিন, তারপর WhatsApp-এ মেসেজটি Send করুন।<br><br><b>ডেলিভারি চার্জ কত?</b><br>ঢাকার ভেতরে ৳৮০, বাইরে ৳১৫০।<br><br><b>কত দিনে পাব?</b><br>সাধারণত ঢাকায় ১–৩ দিন, ঢাকার বাইরে ৩–৫ দিন।<br><br><b>পেমেন্ট কীভাবে করব?</b><br>অনলাইন পেমেন্ট আপাতত বন্ধ। বিস্তারিত WhatsApp-এ জেনে নিন।'],
   track: ['Track order', 'অর্ডারের অবস্থা জানতে আপনার অর্ডার আইডি (যেমন #ORD-AB12) WhatsApp-এ পাঠান।'],
@@ -31,7 +33,6 @@ const POLICIES = {
 const CATEGORIES = { all: 'All', new: 'New', ready: 'Ready to Wear', unstitched: 'Unstitched', party: 'Party Wear', kids: "Kids' Wear" };
 const SIZES = ['Unstitched', 'S', 'M', 'L', 'XL'];
 const STITCHED_SIZES = SIZES.filter(s => s !== 'Unstitched');
-const STATUSES = ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'];
 
 /* =====================================================
    ২. ডেমো প্রোডাক্ট — দাম, ফেব্রিক ঠিক করে নিন
@@ -308,7 +309,7 @@ const heroHTML = (b, preview, later) => `
     <a href="#products" class="shop-now" ${preview ? '' : `data-cta="${esc(b.cta_link)}"`}>${esc(b.cta_label || 'Shop Now')} →</a>
   </div>`;
 
-const MAX_SLIDES = 5, SLIDE_MS = 4000, BANNER_BYTES = 130 * 1024;
+const MAX_SLIDES = 5, SLIDE_MS = 4000;
 
 const HERO_CACHE = 'simorinaHero';
 let heroTimer;
@@ -786,6 +787,10 @@ function recentHTML(p) {
 }
 
 /* ---------- product detail ---------- */
+const SWATCH = { black: '#1f2430', 'কালো': '#1f2430', white: '#fff', 'সাদা': '#fff', red: '#c0262d', 'লাল': '#c0262d', maroon: '#8b2348', 'মেরুন': '#8b2348',
+  blue: '#3b5a8a', 'নীল': '#3b5a8a', navy: '#1f2f5c', green: '#4a7157', 'সবুজ': '#4a7157', pink: '#c65f80', 'গোলাপি': '#c65f80', yellow: '#e6b422', 'হলুদ': '#e6b422',
+  purple: '#6d4a8c', 'বেগুনি': '#6d4a8c', orange: '#e07b2a', 'কমলা': '#e07b2a', golden: '#b88a3b', gold: '#b88a3b', grey: '#8d8d8d', gray: '#8d8d8d', brown: '#7a5234', beige: '#d9c7a7', cream: '#f1e6cc', olive: '#77743a', teal: '#2a7f7c', peach: '#f2ab8f' };
+const dot = name => `<i class="dot" style="background:${SWATCH[String(name).trim().toLowerCase()] || 'conic-gradient(#c65f80,#e6b422,#4a7157,#3b5a8a,#c65f80)'}"></i>`;
 function openProduct(id) {
   const page = $('#productPage');
   const p = products.find(x => String(x.id) === id);
@@ -793,7 +798,11 @@ function openProduct(id) {
   document.title = `${p.title} — SIMORINA FASHION`;
   // একটি মাত্র অপশন থাকলে আগেই বেছে রাখা হয়, সাইজ কাস্টমারকে বাছতে হবে
   const sel = { size: p.sizes.length === 1 ? p.sizes[0] : '', color: p.colors.length === 1 ? p.colors[0] : '', qty: 1 };
-  const chips = (key, values) => `<div class="chips">${values.map(v => `<button type="button" data-${key}="${esc(v)}" class="${sel[key] === v ? 'on' : ''}">${esc(v)}</button>`).join('')}</div>`;
+  const chips = (key, values) => `<div class="chips pick-${key}">${values.map(v => `<button type="button" data-${key}="${esc(v)}" class="${sel[key] === v ? 'on' : ''}">${key === 'color' ? dot(v) : ''}${esc(v)}</button>`).join('')}</div>`;
+  const off = p.sale_price != null && p.sale_price < p.price ? Math.round((1 - p.sale_price / p.price) * 100) : 0;
+  const acc = (title, html, open) => `<details class="acc"${open ? ' open' : ''}><summary>${title}</summary>${html}</details>`;
+  const facts = [['ধরন', typeOf(p)], ['ফেব্রিক', p.fabric], ['কাজ', p.work], ['রং', p.colors.join(', ')], ['সাইজ', p.sizes.join(', ')]]
+    .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
 
   page.innerHTML = `<p class="crumbs"><a href="/" data-nav>Home</a> › ${esc(p.title)}</p><div class="detail">
     <div class="gallery">
@@ -801,30 +810,30 @@ function openProduct(id) {
       <div class="thumbs">${p.images.map((s, i) => `<button data-thumb="${esc(s)}" class="${i ? '' : 'on'}"><img src="${esc(s)}" alt="ছবি ${i + 1}"></button>`).join('')}</div>
     </div>
     <div class="info">
-      ${typeOf(p) ? `<p class="type-label">${typeOf(p)}</p>` : ''}
+      <div class="info-top"><p class="type-label">${typeOf(p) || 'লেডিস ফ্যাশন'}</p>
+        <button type="button" class="share" data-share><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button></div>
       <h2>${esc(p.title)}</h2>
-      <button type="button" class="share" data-share><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>Share</button>
-      ${priceHTML(p)}
-      <p>${p.in_stock ? '✅ In Stock' : '❌ Out of Stock'}</p>
-      <div><b>Size</b>${chips('size', p.sizes)}</div>
-      <div><b>Color</b>${chips('color', p.colors)}</div>
-      <div class="row" style="justify-content:flex-start"><b>Qty</b><span class="qty"><button data-q="-1">−</button><span id="q">1</span><button data-q="1">+</button></span></div>
-      <p class="error" id="pickError"></p>
-      <button class="btn ghost full" data-add ${p.in_stock ? '' : 'disabled'}>Add to Cart</button>
-      <button class="btn full" data-buy ${p.in_stock ? '' : 'disabled'}>Buy Now</button>
-      <details class="acc" open><summary>প্রোডাক্ট ডিটেইলস</summary>
-        <dl>
-          ${[['ধরন', typeOf(p)], ['ফেব্রিক', p.fabric], ['কাজ', p.work], ['রং', p.colors.join(', ')], ['সাইজ', p.sizes.join(', ')]]
-            .filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}
-        </dl>
-        ${p.details ? `<p class="long">${esc(p.details)}</p>` : ''}
-      </details>
-      <details class="acc"><summary>ডিসক্লেইমার</summary>
-        <ul>
-          <li>আলো ও স্ক্রিনের সেটিংয়ের কারণে পণ্যের রং সামান্য ভিন্ন দেখাতে পারে।</li>
-          <li>কাজ ও প্রিন্টের অবস্থান প্রতিটি পিসে সামান্য আলাদা হতে পারে।</li>
-        </ul>
-      </details>
+      <div class="price-line">${priceHTML(p)}${off ? `<span class="off">−${off}%</span>` : ''}</div>
+      <p class="stock ${p.in_stock ? '' : 'none'}">${p.in_stock ? 'স্টকে আছে' : 'স্টক শেষ'}</p>
+      ${p.details ? `<p class="long">${esc(p.details)}</p>` : ''}
+      <div><p class="pick-label"><b>কালার:</b> <span id="colorName">${esc(sel.color)}</span></p>${chips('color', p.colors)}</div>
+      <div class="size-qty">
+        <div><p class="pick-label"><b>সাইজ:</b> <span id="sizeName">${esc(sel.size)}</span></p>${chips('size', p.sizes)}</div>
+        <div><p class="pick-label"><b>পরিমাণ</b></p><span class="qty"><button data-q="-1" aria-label="কমান">−</button><span id="q">1</span><button data-q="1" aria-label="বাড়ান">+</button></span></div>
+      </div>
+      ${p.in_stock && (p.sizes.length > 1 || p.colors.length > 1) ? `<div class="more-box">
+        <div class="row"><b>আরো কিনতে চান?</b><small>একাধিক কালার/সাইজ একসাথে যোগ করুন</small></div>
+        <button type="button" class="dashed" data-more>+ আরেকটি ভ্যারিয়েন্ট যোগ করুন</button>
+      </div>` : ''}
+      <p class="error" id="pickError" role="alert"></p>
+      <button class="btn full" data-add ${p.in_stock ? '' : 'disabled'}>কার্টে যোগ করুন</button>
+      <button class="btn ghost full" data-wa ${p.in_stock ? '' : 'disabled'}>WhatsApp-এ অর্ডার করুন</button>
+      <p class="perks"><span>✓ ক্যাশ অন ডেলিভারি</span><span>✓ সারা বাংলাদেশে ডেলিভারি</span></p>
+      <div>
+        ${acc('বিবরণ', `<dl>${facts}</dl><ul><li>আলো ও স্ক্রিনের সেটিংয়ের কারণে পণ্যের রং সামান্য ভিন্ন দেখাতে পারে।</li><li>কাজ ও প্রিন্টের অবস্থান প্রতিটি পিসে সামান্য আলাদা হতে পারে।</li></ul>`, true)}
+        ${acc('শিপিং', `<p>${Object.values(DELIVERY).map(v => `${v.label}: ${tk(v.fee)}`).join('<br>')}<br>সাধারণত ঢাকায় ১–৩ দিন, ঢাকার বাইরে ৩–৫ দিন।</p>`)}
+        ${acc('রিটার্ন', `<p>${POLICIES.return[1]}</p>`)}
+      </div>
     </div>
   </div>${relatedHTML(p)}${recentHTML(p)}`;
 
@@ -842,22 +851,42 @@ function openProduct(id) {
     const b = e.target.closest('button');
     if (!b) return;
     const d = b.dataset;
+    const ready = () => {
+      const ok = sel.size && sel.color;
+      $('#pickError').textContent = ok ? '' : 'অনুগ্রহ করে সাইজ ও রং বেছে নিন।';
+      return ok;
+    };
+    const mark = (key, value) => {
+      sel[key] = value;
+      $$(`[data-${key}]`, page).forEach(x => x.classList.toggle('on', x.dataset[key] === value));
+      $(`#${key}Name`).textContent = value;
+    };
     if ('share' in d) {
       shareProduct(p);
     } else if (d.thumb) {
       big.src = d.thumb;
       $$('.thumbs button').forEach(x => x.classList.toggle('on', x === b));
     } else if (d.size || d.color) {
-      sel[d.size ? 'size' : 'color'] = d.size || d.color;
-      $$('button', b.parentElement).forEach(x => x.classList.toggle('on', x === b));
+      mark(d.size ? 'size' : 'color', d.size || d.color);
+      $('#pickError').textContent = '';
     } else if (d.q) {
       sel.qty = Math.min(20, Math.max(1, sel.qty + Number(d.q)));
       $('#q').textContent = sel.qty;
-    } else if ('add' in d || 'buy' in d) {
-      if (!sel.size || !sel.color) { $('#pickError').textContent = 'অনুগ্রহ করে সাইজ ও রং বেছে নিন।'; return; }
+    } else if ('add' in d) {
+      if (!ready()) return;
       addToCart(p, sel);
-      $('#pickError').textContent = '';
-      if ('buy' in d) openCart(); else toast('কার্টে যোগ হয়েছে ✓');
+      toast('কার্টে যোগ হয়েছে ✓');
+    } else if ('more' in d) {
+      if (!ready()) return;
+      addToCart(p, sel);
+      if (p.colors.length > 1) mark('color', '');
+      if (p.sizes.length > 1) mark('size', '');
+      sel.qty = 1; $('#q').textContent = 1;
+      toast('কার্টে যোগ হয়েছে ✓ এবার অন্য কালার/সাইজ বাছুন');
+    } else if ('wa' in d) {
+      if (!ready()) return;
+      const text = [`আসসালামু আলাইকুম, এই পণ্যটি অর্ডার করতে চাই:`, p.title, `সাইজ: ${sel.size} | রং: ${sel.color} | পরিমাণ: ${sel.qty}`, `দাম: ${tk(finalPrice(p))}`, productURL(p.id)].join('\n');
+      location.href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
     }
   };
 }
@@ -909,42 +938,49 @@ function totals() {
 }
 function totalsHTML() {
   const t = totals();
-  return `<div class="row"><span>Subtotal</span><span>${tk(t.subtotal)}</span></div>
+  return `<div class="row"><span>মোট</span><span>${tk(t.subtotal)}</span></div>
     ${t.discount ? `<div class="row"><span>কুপন ছাড় (${esc(coupon.code)})</span><span>−${tk(t.discount)}</span></div>` : ''}
-    <div class="row"><span>Delivery Charge</span><span>${t.fee === undefined ? 'এলাকা বেছে নিন' : feeText(t.fee)}</span></div>
-    <div class="row grand"><span>Grand Total</span><span>${tk(t.total)}</span></div>`;
+    <div class="row"><span>ডেলিভারি চার্জ</span><span>${t.fee === undefined ? 'এলাকা বেছে নিন' : feeText(t.fee)}</span></div>
+    <div class="row grand"><span>সর্বমোট</span><span>${tk(t.total)}</span></div>`;
 }
 
 function renderCart() {
   const d = $('#drawer');
-  if (!cart.length) { d.innerHTML = drawerHead('আপনার কার্ট') + '<p class="empty">কার্ট খালি আছে।</p>'; return; }
-  d.innerHTML = drawerHead('আপনার কার্ট') + cart.map((i, n) => `
-    <div class="item">
-      <img src="${esc(i.image)}" alt="">
-      <div>
-        <b>${esc(i.name)}</b>
-        <div>${i.type && i.type !== i.size ? `${esc(i.type)} · ` : ''}Size: ${esc(i.size)} · Color: ${esc(i.color)}</div>
-        <div class="row">
-          <span class="qty"><button data-inc="${n}" data-by="-1">−</button><span>${i.qty}</span><button data-inc="${n}" data-by="1">+</button></span>
-          <b>${tk(i.price * i.qty)}</b>
+  if (!cart.length) { d.innerHTML = drawerHead('আপনার কার্ট') + '<p class="empty">কার্ট খালি আছে।</p><button class="btn ghost full" data-close>← শপিং চালিয়ে যান</button>'; return; }
+  d.innerHTML = drawerHead('আপনার কার্ট') + `
+    <form class="checkout" id="checkout" novalidate>
+      <section class="co-card">
+        <p class="co-title">আপনার অর্ডারটি কনফার্ম করতে তথ্যগুলো পূরণ করে “অর্ডার কনফার্ম করুন” বাটনে ক্লিক করুন।</p>
+        <div class="co-body form">
+          <label><span>আপনার নাম লিখুন <em>*</em></span><input type="text" name="name" autocomplete="name" maxlength="80" placeholder="যেমন: রহিমা আক্তার" value="${esc(form.name)}"></label>
+          <label><span>আপনার নাম্বার লিখুন <em>*</em></span><input type="tel" name="phone" autocomplete="tel" placeholder="যেমন: 017XXXXXXXX" value="${esc(form.phone)}"></label>
+          <label><span>ঠিকানা লিখুন <em>*</em> <small>জেলা, উপজেলা, থানা, পৌরসভা</small></span><textarea name="address" rows="3" autocomplete="street-address" maxlength="400" placeholder="গ্রাম/বাসা নং, রোড, জেলা, উপজেলা, থানা, পৌরসভা">${esc(form.address)}</textarea></label>
+          <p class="pick-label">ডেলিভারি এরিয়া নির্বাচন করুন <em>*</em></p>
+          <div class="areas">
+            ${Object.entries(DELIVERY).map(([k, v]) => `<label><input type="radio" name="area" value="${k}" ${form.area === k ? 'checked' : ''}> ${v.label} <b>${tk(v.fee)}</b></label>`).join('')}
+          </div>
+          <p class="pick-label">পেমেন্ট মেথড</p>
+          <label class="pay-method"><input type="radio" checked> Cash On Delivery</label>
+          <p class="error" id="formError" role="alert"></p>
+          <button class="btn full" id="confirm">অর্ডার কনফার্ম করুন</button>
+          <button type="button" class="btn ghost full" id="waOrder">WhatsApp-এ অর্ডার পাঠান</button>
+          <button type="button" class="btn ghost full" data-close>← শপিং চালিয়ে যান</button>
         </div>
-        <button class="link" data-remove="${n}">Remove</button>
-      </div>
-    </div>`).join('') + `
-    <form class="form" id="checkout" novalidate>
-      <label>পুরো নাম (Full Name)<input type="text" name="name" autocomplete="name" maxlength="80" value="${esc(form.name)}"></label>
-      <label>মোবাইল নম্বর (Phone)<input type="tel" name="phone" autocomplete="tel" placeholder="01XXXXXXXXX" value="${esc(form.phone)}"></label>
-      <label>পূর্ণ ঠিকানা (Delivery Address)<textarea name="address" rows="3" autocomplete="street-address" maxlength="400">${esc(form.address)}</textarea></label>
-      <fieldset><legend>Delivery Area</legend>
-        ${Object.entries(DELIVERY).map(([k, v]) => `<label><input type="radio" name="area" value="${k}" ${form.area === k ? 'checked' : ''}> ${v.label}: ${tk(v.fee)}</label>`).join('')}
-      </fieldset>
-      <label>কুপন কোড (থাকলে)<input type="text" name="coupon" maxlength="30" value="${esc(form.coupon || '')}" style="text-transform:uppercase"></label>
-      <button type="button" class="btn ghost" id="couponBtn">কুপন প্রয়োগ করুন</button>
-      <p class="free-note" id="couponNote" role="status"></p>
-      <div class="totals" id="totals">${totalsHTML()}</div>
-      <p class="error" id="formError" role="alert"></p>
-      <button class="btn full" id="confirm">Confirm Order</button>
-      <button type="button" class="btn ghost full" id="waOrder">WhatsApp</button>
+      </section>
+      <section class="co-card">
+        <p class="co-title">আপনার কার্ট</p>
+        <table class="co-table">
+          <thead><tr><th>ডিলিট</th><th>প্রোডাক্ট</th><th>পরিমাণ</th><th>মূল্য</th></tr></thead>
+          <tbody>${cart.map((i, n) => `<tr>
+            <td><button type="button" class="del" data-remove="${n}" aria-label="ডিলিট"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button></td>
+            <td><div class="co-item"><img src="${esc(i.image)}" alt=""><span><b>${esc(i.name)}</b><small>${esc(i.color)} · ${esc(i.size)}</small></span></div></td>
+            <td><span class="qty"><button type="button" data-inc="${n}" data-by="-1">−</button><span>${i.qty}</span><button type="button" data-inc="${n}" data-by="1">+</button></span></td>
+            <td><b>${tk(i.price * i.qty)}</b></td></tr>`).join('')}</tbody>
+        </table>
+        <div class="co-coupon"><input type="text" name="coupon" maxlength="30" value="${esc(form.coupon || '')}" placeholder="কুপন কোড (যেমন: SAVE10)" aria-label="কুপন কোড"><button type="button" class="btn" id="couponBtn">প্রয়োগ</button></div>
+        <p class="free-note" id="couponNote" role="status"></p>
+        <div class="totals" id="totals">${totalsHTML()}</div>
+      </section>
     </form>`;
 
   const f = $('#checkout');
@@ -953,6 +989,7 @@ function renderCart() {
     $('#totals').innerHTML = totalsHTML();
   };
   f.onsubmit = e => { e.preventDefault(); placeOrder(); };
+  f.elements.coupon.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); } };
   $('#waOrder').onclick = () => placeOrder(true);
   $('#couponBtn').onclick = applyCoupon;
   if (form.coupon) applyCoupon(); // পরিমাণ বদলালে ছাড় আবার হিসাব
@@ -1066,504 +1103,21 @@ async function placeOrder(viaWhatsApp) {
   $('#waOpen').onclick = () => { clearInterval(timer); note.textContent = ''; };
 }
 
-/* ---------- admin ---------- */
-const isAdminRoute = () => /\/admin\/?$/.test(location.pathname) || location.hash === '#admin';
-let adminTab = 'products';
-
-async function renderAdmin() {
-  const el = $('#admin');
-  if (!db) {
-    el.innerHTML = `<div class="panel narrow"><h2>Admin Panel</h2><p>Supabase এখনো যুক্ত করা হয়নি। <b>script.js</b> ফাইলের উপরে <b>supabaseUrl</b> ও <b>supabaseAnonKey</b> বসান।</p><p><a href="./">← দোকানে ফিরুন</a></p></div>`;
-    return;
-  }
-  const { data: { session } } = await db.auth.getSession();
-  if (!session) {
-    el.innerHTML = `<form class="panel form narrow" id="login"><h2>Admin Login</h2>
-      <label>Email<input type="email" name="email" required autocomplete="username"></label>
-      <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
-      <p class="error" id="loginError"></p><button class="btn">Login</button></form>`;
-    $('#login').onsubmit = async e => {
-      e.preventDefault();
-      const { error } = await db.auth.signInWithPassword(Object.fromEntries(new FormData(e.target)));
-      if (error) $('#loginError').textContent = error.message; else renderAdmin();
-    };
-    return;
-  }
-  const { data: isAdmin } = await db.rpc('is_admin');
-  el.innerHTML = `<div class="head"><h2>Admin Panel</h2><button class="btn ghost" id="logout">Logout</button></div>
-    <div class="tabs"><button data-tab="products" class="${adminTab === 'products' ? 'on' : ''}">Products</button><button data-tab="orders" class="${adminTab === 'orders' ? 'on' : ''}">Orders</button><button data-tab="banners" class="${adminTab === 'banners' ? 'on' : ''}">Banners</button><button data-tab="reviews" class="${adminTab === 'reviews' ? 'on' : ''}">Reviews</button><button data-tab="blog" class="${adminTab === 'blog' ? 'on' : ''}">Blog</button></div>
-    <div id="adminBody">লোড হচ্ছে...</div>`;
-  $('#logout').onclick = async () => { await db.auth.signOut(); renderAdmin(); };
-  $$('[data-tab]', el).forEach(b => (b.onclick = () => { adminTab = b.dataset.tab; renderAdmin(); }));
-  if (!isAdmin) { $('#adminBody').innerHTML = '<p class="panel">এই অ্যাকাউন্টটি admin তালিকায় নেই। supabase.sql ফাইলের শেষ ধাপটি দেখুন।</p>'; return; }
-  ({ orders: adminOrders, banners: adminBanners, reviews: adminReviews, blog: adminBlog }[adminTab] || adminProducts)();
-}
-
-const check = ({ error }) => { if (error) { toast(error.message); throw error; } };
-
-/* ব্রাউজারের popup আটকে গেলেও যেন ডিলিট করা যায়: বাটনে দুইবার চাপতে হয় */
-function confirmed(button) {
-  if (button.dataset.sure) return true;
-  button.dataset.sure = '1';
-  button.textContent = 'নিশ্চিত? আবার চাপুন';
-  setTimeout(() => { delete button.dataset.sure; button.textContent = 'Delete'; }, 5000);
-  return false;
-}
-
-const PER_PAGE = 20;
-const adminPage = { orders: 0, products: 0 };
-const pagerHTML = (page, total) => total > PER_PAGE ? `<div class="pager">
-  <button data-page="${page - 1}" ${page ? '' : 'disabled'}>‹ আগের</button>
-  <span>পাতা ${page + 1} / ${Math.ceil(total / PER_PAGE)} · মোট ${total}</span>
-  <button data-page="${page + 1}" ${(page + 1) * PER_PAGE < total ? '' : 'disabled'}>পরের ›</button></div>` : '';
-
-/* ---------- কুরিয়ার স্লিপ: ৪ × ৪ ইঞ্চি, প্রতি অর্ডারে এক পাতা ---------- */
-function slipHTML(o) {
-  const items = o.items.slice(0, 5);
-  return `<div class="slip">
-    <header><b>SIMORINA FASHION</b><span>${esc(CONFIG.phone)}</span></header>
-    <div class="slip-row"><b>${esc(o.order_code)}</b><span>${esc(new Date(o.created_at).toLocaleDateString('en-GB'))}</span></div>
-    <div class="slip-to">
-      <small>প্রাপক</small>
-      <b>${esc(o.customer_name)}</b>
-      <strong>${esc(o.phone)}</strong>
-      <p>${esc(o.address)}</p>
-      <em>${esc(DELIVERY[o.delivery_area]?.label)}</em>
-    </div>
-    <ul>${items.map(i => `<li>${esc(i.name)} — ${esc(i.size)}, ${esc(i.color)} × ${esc(i.qty)}</li>`).join('')}${o.items.length > items.length ? `<li>আরও ${o.items.length - items.length}টি পণ্য</li>` : ''}</ul>
-    <footer><span>ডেলিভারি: ${o.delivery_charge ? tk(o.delivery_charge) : 'ফ্রি'}</span><b>COD: ${tk(o.total)}</b></footer>
-  </div>`;
-}
-function printSlips(orders) {
-  if (!orders.length) return toast('প্রিন্ট করার মতো অর্ডার নেই');
-  $('#printArea')?.remove();
-  const area = document.createElement('div');
-  area.id = 'printArea';
-  area.innerHTML = '<style>@page{size:4in 4in;margin:0}</style>' + orders.map(slipHTML).join('');
-  document.body.append(area);
-  window.print();
-}
-
-async function adminOrders() {
-  const from = adminPage.orders * PER_PAGE;
-  const res = await db.from('orders').select('*', { count: 'exact' }).order('created_at', { ascending: false }).range(from, from + PER_PAGE - 1);
-  check(res);
-  const body = $('#adminBody');
-  body.innerHTML = (res.data.length ? '<div class="chips slip-all"><button data-slip="all">🖨 এই পাতার সব স্লিপ প্রিন্ট / PDF</button></div>' : '') + (res.data.map(o => `<div class="panel">
-      <div class="row"><b>${esc(o.order_code)}</b><small>${esc(new Date(o.created_at).toLocaleString('en-GB'))}</small></div>
-      <p>${esc(o.customer_name)} · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></p>
-      <p>${esc(o.address)} (${esc(DELIVERY[o.delivery_area]?.label)})</p>
-      <ul style="padding-left:20px">${o.items.map(i => `<li>${esc(i.name)} — ${esc(i.size)}, ${esc(i.color)} × ${esc(i.qty)} (${tk(i.price)})</li>`).join('')}</ul>
-      <div class="row"><b>Total: ${tk(o.total)} <small>(ডেলিভারি ${o.delivery_charge ? tk(o.delivery_charge) : 'ফ্রি'})</small></b>
-        <select data-status="${esc(o.id)}">${STATUSES.map(s => `<option ${o.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
-      <div class="chips"><button data-slip="${esc(o.id)}">🖨 কুরিয়ার স্লিপ</button></div>
-      <a class="link" target="_blank" rel="noopener" href="https://wa.me/88${esc(o.phone)}?text=${encodeURIComponent(reviewRequest(o.customer_name))}">WhatsApp-এ রিভিউ চান</a>
-    </div>`).join('') || '<p class="panel">এখনো কোনো অর্ডার নেই।</p>') + pagerHTML(adminPage.orders, res.count ?? res.data.length);
-  body.onclick = e => {
-    const { slip, page } = e.target.dataset;
-    if (slip) printSlips(res.data.filter(o => slip === 'all' ? o.status !== 'Cancelled' : String(o.id) === slip));
-    else if (page !== undefined) { adminPage.orders = Number(page); adminOrders().then(() => body.scrollIntoView()); }
-  };
-  body.onchange = async e => {
-    if (!e.target.dataset.status) return;
-    check(await db.from('orders').update({ status: e.target.value }).eq('id', e.target.dataset.status));
-    toast('স্ট্যাটাস আপডেট হয়েছে');
-  };
-}
-
-/* আপলোডের আগে ব্রাউজারেই ছবি ছোট করা (সর্বোচ্চ ১৬০০px, WebP) — সাইট দ্রুত খোলে */
-async function shrink(file, max = 1600, target = Infinity) {
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * scale), height: Math.round(bmp.height * scale) });
-    canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    let blob;
-    // টার্গেট সাইজে না পৌঁছানো পর্যন্ত মান একটু করে কমে (০.৬-এর নিচে নয়)
-    for (const quality of [.82, .72, .6]) {
-      blob = await new Promise(done => canvas.toBlob(done, 'image/webp', quality));
-      if (!blob || blob.size <= target) break;
-    }
-    // যে ব্রাউজার WebP বানাতে পারে না, সেখানে আসল ফাইলই থাকে
-    if (blob?.type !== 'image/webp' || blob.size >= file.size) return file;
-    return new File([blob], 'image.webp', { type: 'image/webp' });
-  } catch { return file; }
-}
-const extension = file => ({ 'image/webp': 'webp', 'image/png': 'png' }[file.type] || 'jpg');
-
-async function uploadProductImages(files) {
-  const urls = [];
-  for (const original of files) {
-    const file = await shrink(original), path = `${crypto.randomUUID()}.${extension(file)}`;
-    check(await db.storage.from('product-images').upload(path, file));
-    urls.push(db.storage.from('product-images').getPublicUrl(path).data.publicUrl);
-  }
-  return urls;
-}
-async function removeProductImages(urls) {
-  const files = urls.filter(u => u.includes('/product-images/')).map(u => u.split('/product-images/')[1]);
-  if (files.length) await db.storage.from('product-images').remove(files);
-}
-
-const categoryChecks = selected => Object.entries(CATEGORIES).slice(1)
-  .map(([k, v]) => `<label><input type="checkbox" name="categories" value="${k}" ${selected.includes(k) ? 'checked' : ''}>${v}</label>`).join('');
-
-async function adminProducts() {
-  products = await loadProducts();
-  const body = $('#adminBody');
-  adminPage.products = Math.max(0, Math.min(adminPage.products, Math.ceil(products.length / PER_PAGE) - 1));
-  const shown = products.slice(adminPage.products * PER_PAGE, (adminPage.products + 1) * PER_PAGE);
-  body.innerHTML = `<form class="panel form" id="addForm">
-      <h3>নতুন প্রোডাক্ট</h3>
-      <label>নাম<input type="text" name="title" required></label>
-      <label>Regular price<input type="number" name="price" min="1" required></label>
-      <label>Discount price (না থাকলে খালি)<input type="number" name="sale_price" min="1"></label>
-      <label>ফেব্রিক<input type="text" name="fabric" placeholder="Cotton / Lawn / Muslin"></label>
-      <label>কাজের বিবরণ<textarea name="work" rows="2"></textarea></label>
-      <label>প্রোডাক্ট ডিটেইলস (মাপ, কাপড়, ধোয়ার নিয়ম ইত্যাদি)<textarea name="details" rows="4" maxlength="3000"></textarea></label>
-      <label>রং (কমা দিয়ে)<input type="text" name="colors" placeholder="Pink, Purple" required></label>
-      <b>Categories</b><div class="checks">${categoryChecks([])}</div>
-      <b>Sizes</b><div class="checks">${SIZES.map(s => `<label><input type="checkbox" name="sizes" value="${s}" ${s === 'Unstitched' ? '' : 'checked'}>${s}</label>`).join('')}</div>
-      <label>ছবি (একাধিক)<input type="file" name="images" accept="image/jpeg,image/png,image/webp" multiple required></label>
-      <button class="btn">Add Product</button>
-    </form>` + shown.map(p => `<div class="panel" data-id="${esc(p.id)}">
-      <div class="item" style="border:0"><img src="${esc(p.images[0])}" alt=""><div><b>${esc(p.title)}</b><div>${priceHTML(p)}</div></div></div>
-      <div class="form">
-        <label>Price<input type="number" data-price min="1" value="${esc(p.price)}"></label>
-        <label>Discount price<input type="number" data-sale min="1" value="${esc(p.sale_price)}"></label>
-      </div>
-      <div class="checks" data-cats>${categoryChecks(p.categories)}</div>
-      <details class="form"><summary>নাম, রং, ফেব্রিক, ছবি এডিট</summary>
-        <label>নাম<input type="text" data-title value="${esc(p.title)}"></label>
-        <label>রং (কমা দিয়ে)<input type="text" data-colors value="${esc(p.colors.join(', '))}"></label>
-        <label>ফেব্রিক<input type="text" data-fabric value="${esc(p.fabric)}"></label>
-        <label>কাজের বিবরণ<textarea data-work rows="2">${esc(p.work)}</textarea></label>
-        <label>প্রোডাক্ট ডিটেইলস<textarea data-details rows="4" maxlength="3000">${esc(p.details)}</textarea></label>
-        <label>নতুন ছবি (দিলে আগের সব ছবি বদলে যাবে)<input type="file" data-photos accept="image/jpeg,image/png,image/webp" multiple></label>
-      </details>
-      <div class="chips"><button data-act="save">Save</button><button data-act="stock">${p.in_stock ? '✅ In Stock' : '❌ Out of Stock'}</button><button data-act="delete">Delete</button></div>
-    </div>`).join('') + pagerHTML(adminPage.products, products.length);
-
-  /* Unstitched বাছলে সাইজ "Unstitched", Ready to Wear বাছলে S–XL নিজে থেকেই বসে */
-  $('#addForm').onchange = e => {
-    if (e.target.name !== 'categories' || !e.target.checked || !['ready', 'unstitched'].includes(e.target.value)) return;
-    const unstitched = e.target.value === 'unstitched';
-    $$('[name="categories"]', e.currentTarget).forEach(c => { if (c.value === (unstitched ? 'ready' : 'unstitched')) c.checked = false; });
-    $$('[name="sizes"]', e.currentTarget).forEach(c => (c.checked = (c.value === 'Unstitched') === unstitched));
-  };
-
-  $('#addForm').onsubmit = async e => {
-    e.preventDefault();
-    const fd = new FormData(e.target), btn = $('button.btn', e.target);
-    const price = Number(fd.get('price')), sale = fd.get('sale_price') ? Number(fd.get('sale_price')) : null;
-    if (!fd.getAll('sizes').length) return toast('অন্তত একটি সাইজ দিন');
-    if (sale && sale >= price) return toast('Discount price অবশ্যই regular price-এর কম হতে হবে');
-    btn.disabled = true; btn.textContent = 'আপলোড হচ্ছে...';
-    try {
-      const images = await uploadProductImages(fd.getAll('images'));
-      check(await db.from('products').insert({
-        title: fd.get('title'), price, sale_price: sale, fabric: fd.get('fabric'), work: fd.get('work'), details: fd.get('details').trim(),
-        colors: list(fd.get('colors')), sizes: fd.getAll('sizes'), categories: fd.getAll('categories'), images
-      }));
-      toast('প্রোডাক্ট যোগ হয়েছে');
-      adminPage.products = 0;
-      adminProducts();
-    } catch { btn.disabled = false; btn.textContent = 'Add Product'; }
-  };
-
-  body.onchange = e => {
-    const box = e.target.closest('[data-cats]');
-    if (!box || !e.target.checked || !['ready', 'unstitched'].includes(e.target.value)) return;
-    const other = e.target.value === 'ready' ? 'unstitched' : 'ready';
-    $(`input[value="${other}"]`, box).checked = false;
-  };
-  body.onclick = async e => {
-    const { act, page } = e.target.dataset;
-    if (page !== undefined) { adminPage.products = Number(page); return adminProducts().then(() => $('[data-id]', body)?.scrollIntoView()); }
-    if (!act) return;
-    const button = e.target;
-    const panel = button.closest('[data-id]'), p = products.find(x => x.id === panel.dataset.id);
-    const table = db.from('products');
-    if (act === 'delete' && !confirmed(button)) return;
-    button.disabled = true;
-    try {
-      if (act === 'delete') {
-        check(await table.delete().eq('id', p.id));
-        await removeProductImages(p.images);
-      } else if (act === 'stock') {
-        check(await table.update({ in_stock: !p.in_stock }).eq('id', p.id));
-      } else {
-        const price = Number($('[data-price]', panel).value), sale = Number($('[data-sale]', panel).value) || null;
-        if (price <= 0 || (sale && sale >= price)) return toast('দাম ঠিক করে দিন');
-        const categories = $$('[data-cats] input:checked', panel).map(c => c.value);
-        const stitched = p.sizes.filter(x => x !== 'Unstitched');
-        const sizes = categories.includes('unstitched') ? ['Unstitched'] : categories.includes('ready') ? (stitched.length ? stitched : STITCHED_SIZES) : p.sizes;
-        const title = $('[data-title]', panel).value.trim(), colors = list($('[data-colors]', panel).value);
-        if (!title || !colors.length) return toast('নাম আর অন্তত একটি রং দিন');
-        const changes = { price, sale_price: sale, categories, sizes, title, colors, fabric: $('[data-fabric]', panel).value.trim(), work: $('[data-work]', panel).value.trim(), details: $('[data-details]', panel).value.trim() };
-        const photos = [...$('[data-photos]', panel).files];
-        if (photos.length) changes.images = await uploadProductImages(photos);
-        check(await table.update(changes).eq('id', p.id));
-        if (changes.images) await removeProductImages(p.images);
-      }
-      toast('সেভ হয়েছে');
-      await adminProducts();
-    } catch (error) {
-      console.error(error);
-      toast(error?.message || 'সেভ হয়নি, আবার চেষ্টা করুন');
-    } finally {
-      button.disabled = false;
-    }
-  };
-}
-
-/* ---------- admin: hero banners ---------- */
-const bannerFile = url => String(url).split('/hero-banners/')[1];
-
-async function adminBanners(editId) {
-  const res = await db.from('hero_banners').select('*').order('sort_order').order('created_at', { ascending: false });
-  check(res);
-  const rows = res.data, old = rows.find(b => b.id === editId);
-  const b = old || { eyebrow: 'New Collection', headline: '', subheadline: '', cta_label: 'Shop Now', cta_link: '#products', image_url: '', is_active: true, sort_order: rows.length ? Math.min(...rows.map(x => x.sort_order)) - 1 : 0 };
-  const live = rows.filter(x => x.is_active).slice(0, MAX_SLIDES);
-  const body = $('#adminBody');
-  const input = (name, label, extra = '') => `<label>${label}<input type="text" name="${name}" value="${esc(b[name])}" ${extra}></label>`;
-
-  body.innerHTML = `
-    <h3>Live Preview</h3>
-    <div class="hero preview" id="preview"></div>
-    <form class="panel form" id="bannerForm">
-      <h3>${old ? 'ব্যানার এডিট' : 'নতুন ব্যানার'}</h3>
-      <p>বড় লেখা ছবির মধ্যেই ডিজাইন করে দিন। ছবির মাপ: চওড়া, যেমন 1600 × 650।</p>
-      ${input('subheadline', 'ছোট লেখা (যেমন Colorful Elegance Always)', 'maxlength="300"')}
-      ${input('headline', 'ব্যানারের নাম (শুধু admin তালিকায় দেখাবে)', 'maxlength="120"')}
-      ${input('cta_label', 'বাটনের লেখা', 'maxlength="60"')}
-      ${input('cta_link', 'বাটনের লিংক / ক্যাটাগরি', 'list="ctaLinks"')}
-      <datalist id="ctaLinks"><option value="#products">সব প্রোডাক্ট</option>${Object.entries(CATEGORIES).slice(1).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</datalist>
-      <label>ছবি আপলোড (সর্বোচ্চ ৫ MB)<input type="file" name="file" accept="image/jpeg,image/png,image/webp"></label>
-      ${input('image_url', 'অথবা ছবির URL', 'placeholder="https://..."')}
-      <label>Sort order (ছোট সংখ্যা আগে)<input type="number" name="sort_order" step="1" value="${esc(b.sort_order)}"></label>
-      <div class="checks"><label><input type="checkbox" name="is_active" ${b.is_active ? 'checked' : ''}>Active</label></div>
-      <p class="error" id="bannerError" role="alert"></p>
-      <button class="btn">${old ? 'Save Banner' : 'Add Banner'}</button>
-      ${old ? '<button type="button" class="btn ghost" data-act="cancel">বাতিল</button>' : ''}
-    </form>
-    <div class="chips"><button data-act="optimize">ব্যানারের পুরনো ছবি ছোট করুন</button></div>
-    <div class="panel table-wrap">
-      <p>দোকানে দেখাচ্ছে: <b>${live.length ? `${live.length}টি ব্যানার, ৪ সেকেন্ড পর পর বদলায়` : 'ডিফল্ট ব্যানার (কোনো active ব্যানার নেই)'}</b></p>
-      <table class="table"><thead><tr><th>ছবি</th><th>নাম</th><th>ক্রম</th><th>Active</th><th></th></tr></thead><tbody>${rows.map(r => `
-        <tr data-id="${esc(r.id)}">
-          <td><img src="${esc(r.image_url)}" alt=""></td>
-          <td>${esc(r.headline)}${live.includes(r) ? '<br><small>✅ দোকানে দেখাচ্ছে</small>' : ''}</td>
-          <td>${esc(r.sort_order)}</td>
-          <td><input type="checkbox" data-active aria-label="Active" ${r.is_active ? 'checked' : ''}></td>
-          <td><div class="chips"><button data-act="edit">Edit</button><button data-act="delete">Delete</button></div></td>
-        </tr>`).join('')}</tbody></table>
-    </div>`;
-
-  const form = $('#bannerForm');
-  let localImage = '';
-  const values = () => Object.fromEntries(new FormData(form));
-  const preview = () => {
-    const v = values();
-    $('#preview').innerHTML = heroHTML({ ...v, image_url: localImage || v.image_url.trim() });
-    const cta = $('#preview a');
-    if (cta) { cta.removeAttribute('data-cta'); cta.onclick = e => e.preventDefault(); }
-  };
-  form.oninput = e => {
-    if (e.target.name === 'file') {
-      URL.revokeObjectURL(localImage);
-      localImage = e.target.files[0] ? URL.createObjectURL(e.target.files[0]) : '';
-    }
-    $('#bannerError').textContent = '';
-    preview();
-  };
-  preview();
-
-  /* কোনো ব্যানার আর ব্যবহার না করলে আপলোড করা ছবিটা মুছে ফেলা */
-  const cleanup = async (url, id) => {
-    const path = bannerFile(url);
-    if (path && !rows.some(r => r.id !== id && r.image_url === url)) await db.storage.from('hero-banners').remove([path]);
-  };
-
-  form.onsubmit = async e => {
-    e.preventDefault();
-    const v = values(), button = $('button.btn', form);
-    let file = form.elements.file.files[0];
-    let url = v.image_url.trim();
-    const fail = msg => { $('#bannerError').textContent = msg; button.disabled = false; button.textContent = old ? 'Save Banner' : 'Add Banner'; };
-    if (!file && !/^(https:\/\/|assets\/)/.test(url)) return fail('ছবি আপলোড করুন, অথবা https:// দিয়ে শুরু URL দিন।');
-    if (file && file.size > 5 * 1024 * 1024) return fail('ছবি ৫ MB-এর কম হতে হবে।');
-    button.disabled = true; button.textContent = 'সেভ হচ্ছে...';
-    if (file) {
-      file = await shrink(file, 1600, BANNER_BYTES);
-      const path = `${crypto.randomUUID()}.${extension(file)}`;
-      const { error } = await db.storage.from('hero-banners').upload(path, file, { cacheControl: '31536000' });
-      if (error) return fail(error.message);
-      url = db.storage.from('hero-banners').getPublicUrl(path).data.publicUrl;
-    }
-    const row = {
-      headline: v.headline.trim(), subheadline: v.subheadline.trim(),
-      cta_label: v.cta_label.trim(), cta_link: v.cta_link.trim() || '#products',
-      image_url: url, sort_order: Math.trunc(Number(v.sort_order)) || 0, is_active: 'is_active' in v
-    };
-    const table = db.from('hero_banners');
-    const { error } = old ? await table.update(row).eq('id', old.id) : await table.insert(row);
-    if (error) return fail(error.message);
-    if (old && old.image_url !== url) await cleanup(old.image_url, old.id);
-    URL.revokeObjectURL(localImage);
-    toast('ব্যানার সেভ হয়েছে');
-    adminBanners();
-  };
-
-  body.onchange = async e => {
-    if (!e.target.matches('[data-active]')) return;
-    const { error } = await db.from('hero_banners').update({ is_active: e.target.checked }).eq('id', e.target.closest('[data-id]').dataset.id);
-    if (error) toast(error.message); else toast('সেভ হয়েছে');
-    adminBanners();
-  };
-  body.onclick = async e => {
-    const act = e.target.dataset.act;
-    if (!act) return;
-    if (act === 'cancel') return adminBanners();
-    if (act === 'optimize') return optimizeBanners(rows, e.target);
-    const r = rows.find(x => x.id === e.target.closest('[data-id]').dataset.id);
-    if (act === 'edit') { await adminBanners(r.id); body.scrollIntoView(); toast('নিচের ফর্মে এডিট করে Save Banner চাপুন'); return; }
-    if (!confirmed(e.target)) return;
-    const gone = await db.from('hero_banners').delete().eq('id', r.id).select();
-    check(gone);
-    if (!gone.data.length) return toast('ডিলিট হয়নি। Logout করে আবার লগইন করুন।');
-    await cleanup(r.image_url, r.id);
-    toast('ডিলিট হয়েছে');
-    adminBanners();
-  };
-}
-
-async function optimizeBanners(rows, button) {
-  button.disabled = true; button.textContent = 'কাজ চলছে...';
-  let done = 0;
-  for (const r of rows) {
-    const old = bannerFile(r.image_url);
-    if (!old) continue;
-    try {
-      const original = await (await fetch(r.image_url)).blob();
-      if (old.endsWith('.webp') && original.size <= BANNER_BYTES) continue;
-      const file = await shrink(original, 1600, BANNER_BYTES);
-      // সামান্য কমলে নতুন করে আপলোডের দরকার নেই
-      if (file === original || file.size > original.size * .9) continue;
-      const path = `${crypto.randomUUID()}.webp`;
-      check(await db.storage.from('hero-banners').upload(path, file, { cacheControl: '31536000' }));
-      check(await db.from('hero_banners').update({ image_url: db.storage.from('hero-banners').getPublicUrl(path).data.publicUrl }).eq('id', r.id));
-      if (!rows.some(x => x.id !== r.id && x.image_url === r.image_url)) await db.storage.from('hero-banners').remove([old]);
-      done++;
-    } catch (e) { console.error(e); }
-  }
-  toast(done ? `${done}টি ছবি ছোট হয়েছে` : 'ছোট করার মতো ছবি নেই');
-  adminBanners();
-}
-
-/* ---------- admin: reviews ---------- */
-const reviewLink = () => `${location.origin}/review`;
-const reviewRequest = name => `আসসালামু আলাইকুম ${name}, SIMORINA FASHION থেকে কেনাকাটার জন্য ধন্যবাদ। পণ্যটি কেমন লেগেছে? এখানে রিভিউ দিন: ${reviewLink()}`;
-
-async function adminReviews() {
-  const res = await db.from('reviews').select('*').order('created_at', { ascending: false }).limit(200);
-  check(res);
-  const rows = [...res.data].sort((a, b) => a.is_approved - b.is_approved);
-  const body = $('#adminBody');
-  body.innerHTML = `<div class="panel"><p>কাস্টমারকে এই লিংক পাঠান: <b>${esc(reviewLink())}</b></p><div class="chips"><button data-act="copy">লিংক কপি</button></div></div>` +
-    (rows.map(r => `<div class="panel" data-id="${esc(r.id)}">
-      <div class="row"><b>${esc(r.name)} ${r.role ? `<small>· ${esc(r.role)}</small>` : ''}</b><small>${r.is_approved ? '✅ দোকানে দেখাচ্ছে' : '⏳ অনুমোদনের অপেক্ষায়'}</small></div>
-      ${r.product_id ? `<small>প্রোডাক্ট: ${esc(products.find(x => x.id === r.product_id)?.title || r.product_id)}</small>` : ''}
-      <div class="stars">${stars(r.rating)}</div>
-      <p>${esc(r.comment)}</p>
-      <div class="chips"><button data-act="approve">${r.is_approved ? 'লুকান' : 'অনুমোদন দিন'}</button><button data-act="delete">Delete</button></div>
-    </div>`).join('') || '<p class="panel">এখনো কোনো রিভিউ আসেনি।</p>');
-  body.onchange = null;
-  body.onclick = async e => {
-    const act = e.target.dataset.act;
-    if (!act) return;
-    if (act === 'copy') {
-      try { await navigator.clipboard.writeText(reviewLink()); toast('লিংক কপি হয়েছে ✓'); } catch { prompt('লিংকটি কপি করুন', reviewLink()); }
-      return;
-    }
-    const r = rows.find(x => x.id === e.target.closest('[data-id]').dataset.id);
-    if (act === 'delete') {
-      if (!confirmed(e.target)) return;
-      check(await db.from('reviews').delete().eq('id', r.id));
-    } else check(await db.from('reviews').update({ is_approved: !r.is_approved }).eq('id', r.id));
-    toast('সেভ হয়েছে');
-    adminReviews();
-  };
-}
-
-/* ---------- admin: blog ---------- */
-async function adminBlog(editId) {
-  const res = await db.from('blog_posts').select('*').order('created_at', { ascending: false });
-  check(res);
-  const rows = res.data, old = rows.find(x => x.id === editId);
-  const b = old || { title: '', body: '', image_url: '', is_published: true };
-  const body = $('#adminBody');
-  body.innerHTML = `<form class="panel form" id="blogForm">
-      <h3>${old ? 'ব্লগ এডিট' : 'নতুন ব্লগ'}</h3>
-      <label>শিরোনাম<input type="text" name="title" maxlength="160" value="${esc(b.title)}"></label>
-      <label>লেখা<textarea name="body" rows="10" maxlength="20000">${esc(b.body)}</textarea></label>
-      <label>ছবি (সর্বোচ্চ ৫ MB)${old?.image_url ? ' — না বদলালে আগেরটাই থাকবে' : ''}<input type="file" name="file" accept="image/jpeg,image/png,image/webp"></label>
-      <div class="checks"><label><input type="checkbox" name="is_published" ${b.is_published ? 'checked' : ''}>প্রকাশিত</label></div>
-      <p class="error" id="blogError" role="alert"></p>
-      <button class="btn">${old ? 'Save' : 'Publish'}</button>
-      ${old ? '<button type="button" class="btn ghost" data-act="cancel">বাতিল</button>' : ''}
-    </form>` + rows.map(r => `<div class="panel" data-id="${esc(r.id)}">
-      <div class="row"><b>${esc(r.title)}</b><small>${r.is_published ? '✅ প্রকাশিত' : 'খসড়া'}</small></div>
-      <div class="chips"><button data-act="edit">Edit</button><button data-act="delete">Delete</button></div>
-    </div>`).join('');
-
-  const form = $('#blogForm');
-  const removeImage = async url => {
-    const path = String(url).split('/product-images/')[1];
-    if (path) await db.storage.from('product-images').remove([path]);
-  };
-  form.onsubmit = async e => {
-    e.preventDefault();
-    const fd = new FormData(form), file = form.elements.file.files[0], button = $('button.btn', form);
-    const fail = msg => { $('#blogError').textContent = msg; button.disabled = false; button.textContent = old ? 'Save' : 'Publish'; };
-    const row = { title: fd.get('title').trim(), body: fd.get('body').trim(), image_url: b.image_url, is_published: fd.has('is_published') };
-    if (!row.title || !row.body) return fail('শিরোনাম আর লেখা দিন।');
-    if (file && file.size > 5 * 1024 * 1024) return fail('ছবি ৫ MB-এর কম হতে হবে।');
-    button.disabled = true; button.textContent = 'সেভ হচ্ছে...';
-    if (file) {
-      const small = await shrink(file), path = `blog-${crypto.randomUUID()}.${extension(small)}`;
-      const { error } = await db.storage.from('product-images').upload(path, small);
-      if (error) return fail(error.message);
-      row.image_url = db.storage.from('product-images').getPublicUrl(path).data.publicUrl;
-    }
-    const table = db.from('blog_posts');
-    const { error } = old ? await table.update(row).eq('id', old.id) : await table.insert(row);
-    if (error) return fail(error.message);
-    if (old && old.image_url !== row.image_url) await removeImage(old.image_url);
-    toast('সেভ হয়েছে');
-    adminBlog();
-  };
-  body.onchange = null;
-  body.onclick = async e => {
-    const act = e.target.dataset.act;
-    if (!act) return;
-    if (act === 'cancel') return adminBlog();
-    const r = rows.find(x => x.id === e.target.closest('[data-id]').dataset.id);
-    if (act === 'edit') { await adminBlog(r.id); body.scrollIntoView(); return; }
-    if (!confirmed(e.target)) return;
-    check(await db.from('blog_posts').delete().eq('id', r.id));
-    await removeImage(r.image_url);
-    toast('ডিলিট হয়েছে');
-    adminBlog();
-  };
-}
-
 /* ---------- mobile bottom menu ---------- */
+/* সার্চ না করে অন্য কিছুতে গেলে সার্চ বার নিজে থেকে সরে যায় */
+let searchY = 0;
+function hideSearch() {
+  if (!$('.header').classList.contains('searching')) return;
+  $('.header').classList.remove('searching');
+  $('#search').blur();
+}
+document.addEventListener('click', e => { if (!e.target.closest('.search,[data-mob="search"]')) hideSearch(); }, true);
+window.addEventListener('scroll', () => { if (!$('#search').value && Math.abs(window.scrollY - searchY) > 60) hideSearch(); }, { passive: true });
 function mobileAction(name) {
   if (name === 'cart') return openCart();
   if (name === 'search') {
     const open = $('.header').classList.toggle('searching');
+    searchY = window.scrollY;
     if (open) return $('#search').focus();
     view.q = $('#search').value = '';
     return renderGrid();
@@ -1577,18 +1131,16 @@ function mobileAction(name) {
 }
 /* বাম দিক থেকে স্লাইড হয়ে আসা মেনু */
 function openMenu() {
-  const name = user?.user_metadata?.full_name || user?.user_metadata?.name || (user && userLabel(user));
   const d = $('#menuDrawer');
   d.innerHTML = `
     <div class="menu-head">
-      <a href="/account" data-nav><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-        <span><b>স্বাগতম!</b><small>${user ? esc(name) : 'লগইন / রেজিস্ট্রেশন'}</small></span></a>
+      <a href="/" data-nav class="menu-brand"><b>SIMORINA</b><small>FASHION · ESTD 2025</small></a>
       <button class="close" data-close aria-label="বন্ধ করুন">×</button>
     </div>
     <nav class="menu-list">
       ${Object.entries(CATEGORIES).map(([k, v]) => `<button data-cat="${k}">${v}</button>`).join('')}
       <a href="/blog" data-nav>Blog</a>
-      ${['about', 'track', 'contact', 'delivery', 'return'].map(k => `<button data-policy="${k}">${POLICIES[k][0]}</button>`).join('')}
+      ${['about', 'contact', 'delivery', 'return'].map(k => `<button data-policy="${k}">${POLICIES[k][0]}</button>`).join('')}
     </nav>`;
   d.classList.add('open');
   showLayer();
@@ -1612,7 +1164,7 @@ document.addEventListener('click', e => {
     toast('কার্টে যোগ হয়েছে ✓');
   } else if (d.pick) {
     go(`/product/${encodeURIComponent(d.pick)}`);
-    toast('সাইজ ও রং বেছে Add to Cart চাপুন');
+    toast('সাইজ ও রং বেছে কার্টে যোগ করুন');
   } else if (d.open) go(`/product/${encodeURIComponent(d.open)}`);
   else if (t.id === 'cartBtn') openCart();
   else if (t.id === 'overlay' || 'close' in d) closeAll();
@@ -1638,26 +1190,22 @@ document.addEventListener('click', e => {
   if (!arrow) return;
   $('.sec-row', arrow.closest('.sec')).slide(Number(arrow.dataset.slide));
 });
-window.addEventListener('hashchange', e => { if ([e.oldURL, e.newURL].some(u => u.endsWith('#admin'))) location.reload(); });
 
 /* ---------- start ---------- */
 (async function init() {
+  if (location.hash === '#admin') return location.replace('/admin'); // পুরনো বুকমার্ক
   $('#year').textContent = new Date().getFullYear();
   $('#waFloat').href = `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent('আসসালামু আলাইকুম, SIMORINA FASHION-এর থ্রি-পিস সম্পর্কে জানতে চাই।')}`;
   $('#msgFloat').href = CONFIG.messenger || CONFIG.facebook;
-  $('#fbLink').href = CONFIG.facebook;
-  $('#igLink').href = CONFIG.instagram;
-  $('#contactInfo').innerHTML = ['SIMORINA FASHION — লেডিস থ্রি-পিস', CONFIG.email, `Call us: ${CONFIG.phone}`, CONFIG.address].filter(Boolean).map(esc).join('<br>');
+  // যে লিংক CONFIG-এ দেওয়া আছে শুধু সেই আইকন দেখায়
+  for (const [id, url] of [['fb', CONFIG.facebook], ['ig', CONFIG.instagram], ['tt', CONFIG.tiktok], ['yt', CONFIG.youtube]]) {
+    if (url) Object.assign($(`#${id}Link`), { href: url, hidden: false });
+  }
+  $('#contactInfo').innerHTML = ['SIMORINA FASHION', CONFIG.email, `Call us: ${CONFIG.phone}`, CONFIG.address].filter(Boolean).map(esc).join('<br>');
   renderTabs(); saveCart();
-  if (!isAdminRoute()) {
-    if (onProductPath() || onBlogPath() || onAccountPath()) { $('#hero').hidden = true; $('#products').hidden = !onProductPath() || !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
-    loadHero(); // ব্যানার সবার আগে
-  }
+  if (onProductPath() || onBlogPath() || onAccountPath()) { $('#hero').hidden = true; $('#products').hidden = !onProductPath() || !!productId(); } // লোডের সময় হোমপেজ যেন ঝলক না দেয়
+  loadHero(); // ব্যানার সবার আগে
   db = await loadSupabase();
-  if (isAdminRoute()) {
-    $('#shop').hidden = true; $('#admin').hidden = false;
-    return renderAdmin();
-  }
   await startAccount();
   loadFees();
   loadCommunity();

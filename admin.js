@@ -809,9 +809,7 @@ window.deleteOrder = async function(id){
 };
 
 // ---------- 🚚 কুরিয়ার স্লিপ (4×4) ----------
-window.printCourierSlip = function(id){
-  const o = orders.find(x => String(x.id) === String(id));
-  if (!o) return;
+function courierSlip(o){
 
   const items = Array.isArray(o.items) ? o.items : [];
   const itemsHtml = items.map(it => {
@@ -832,7 +830,7 @@ window.printCourierSlip = function(id){
   const statusBn = statusMap[o.status] || o.status;
   const dateStr = new Date(o.created_at).toLocaleDateString('bn-BD');
 
-  const html = `
+  return `
     <div class="slip-4x4">
       <div class="s4-header">
         <div class="s4-brand">SIMORINA FASHION</div>
@@ -861,9 +859,17 @@ window.printCourierSlip = function(id){
         </div>
       </div>
     </div>`;
-
-  doPrint(html, '4in 4in', '0');
+}
+window.printCourierSlip = function(id){
+  const o = orders.find(x => String(x.id) === String(id));
+  if (o) doPrint(courierSlip(o), '4in 4in', '0');
 };
+/* ফিল্টারে যে অর্ডারগুলো আছে (বাতিল বাদে), প্রতিটি আলাদা ৪×৪ পাতায় */
+$('#btnSlipsAll').addEventListener('click', () => {
+  const list = filteredOrders.filter(o => o.status !== 'cancelled');
+  if (!list.length) return toast('প্রিন্ট করার মতো অর্ডার নেই', 'error');
+  doPrint(list.map(courierSlip).join(''), '4in 4in', '0');
+});
 
 // ================== ব্যানার ==================
 function renderBanners(){

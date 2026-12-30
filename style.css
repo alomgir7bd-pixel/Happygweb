@@ -298,25 +298,6 @@ details.form summary{cursor:pointer;font-weight:600;padding:6px 0}
 .pager button:disabled{opacity:.4}
 .slip-all{margin-bottom:12px}
 
-/* ---------- কুরিয়ার স্লিপ (৪×৪ ইঞ্চি) ---------- */
-#printArea{display:none}
-@media print{
-  body{padding:0!important;margin:0;background:#fff}
-  body>*:not(#printArea){display:none!important}
-  #printArea{display:block}
-  .slip{width:4in;height:3.98in;box-sizing:border-box;padding:.14in;overflow:hidden;display:flex;flex-direction:column;gap:5px;color:#000;font:11px/1.35 Inter,'Hind Siliguri',sans-serif;break-after:page;overflow-wrap:anywhere}
-  .slip:last-child{break-after:auto}
-  .slip header,.slip-row,.slip footer{display:flex;justify-content:space-between;align-items:center;gap:8px}
-  .slip header{border-bottom:2px solid #000;padding-bottom:4px;font-size:13px}
-  .slip-to{border:1.5px solid #000;border-radius:6px;padding:5px 8px;display:flex;flex-direction:column}
-  .slip-to b{font-size:14px}
-  .slip-to strong{font-size:18px;letter-spacing:.04em}
-  .slip-to p{margin:2px 0;font-size:12px}
-  .slip ul{margin:0;padding-left:16px;font-size:10px;flex:1;min-height:0;overflow:hidden}
-  .slip footer{border-top:2px solid #000;padding-top:5px}
-  .slip footer b{font-size:18px}
-}
-
 /* ---------- ফ্রি ডেলিভারি ঘোষণা ---------- */
 .promo{display:block;margin-top:12px;padding:10px 14px;border:1.5px dashed var(--rose);border-radius:12px;background:var(--blush);color:var(--rose);font-weight:700;text-align:center;text-decoration:none}
 .promo[hidden]{display:none}
@@ -437,3 +418,86 @@ details.form summary{cursor:pointer;font-weight:600;padding:6px 0}
 
 /* গ্যালারির ছবি উপর থেকে দেখানো হয়, যাতে মাথা কাটা না যায় */
 .card .pic img,.mini-pic img,.related-grid img,.thumbs img,.item img,[data-alt]>img.alt-img.alt-img{object-position:top center}
+
+/* ---------- ফুটার ---------- */
+.footer{padding-top:8px}
+.footer-inner{width:min(620px,100% - 28px);margin-inline:auto;text-align:center;padding-bottom:18px}
+.f-acc{border-bottom:1px solid rgba(255,255,255,.3)}
+.f-acc summary{position:relative;list-style:none;cursor:pointer;padding:18px 30px;font-weight:700;text-transform:uppercase;font-size:15px}
+.f-acc summary::-webkit-details-marker{display:none}
+.f-acc summary::after{content:'+';position:absolute;right:6px;top:50%;transform:translateY(-50%);font-size:20px;font-weight:400}
+.f-acc[open] summary::after{content:'−'}
+.f-acc .flink{justify-content:center;width:100%;padding:7px 0}
+.f-acc p{line-height:1.9;margin:6px 0 14px;font-size:14px}
+.ssl{display:flex;align-items:center;justify-content:center;gap:8px;max-width:360px;margin:26px auto 20px;padding:10px 14px;border-radius:99px;background:#fbf7f0;color:#2b2123;font-size:13px}
+.ssl svg{width:18px;height:18px;fill:none;stroke:#3f6b4d;stroke-width:1.8}
+.ssl b{color:#3f6b4d}
+.social{display:flex;justify-content:center;gap:14px}
+.social a{width:40px;height:40px;border-radius:50%;background:#fff;color:#1f2430;display:grid;place-items:center}
+.social a[hidden]{display:none}
+.social svg{width:19px;height:19px;fill:currentColor}
+.footer-inner .pay{margin-top:20px;padding-bottom:0}
+
+/* ---------- সাইড প্যানেল: মেনু ও কার্ট একই ডিজাইন ---------- */
+.drawer{width:min(440px,92%)}
+.drawer.left{width:min(340px,84%)}
+.drawer .head,.menu-head{background:var(--cream);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.drawer .head h2{margin:0;font-size:18px;color:var(--rose)}
+.menu-head{justify-content:space-between}
+.drawer .close{border-radius:8px;background:#fff;border:1px solid var(--line)}
+.menu-brand{display:flex;flex-direction:column;text-decoration:none;line-height:1.2}
+.menu-brand b{font:600 24px Georgia,'Times New Roman',serif;color:var(--rose);letter-spacing:.02em}
+.menu-brand small{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--gold)}
+
+/* ---------- প্রোডাক্ট ডিটেইলস ---------- */
+.info{display:flex;flex-direction:column;gap:12px;align-content:start}
+.info>*,.info h2{margin:0}
+.info-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.info-top .type-label{margin:0}
+.price-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.price-line .price b{font-size:24px}
+.off{border:1px solid var(--gold);color:var(--gold);border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700}
+.stock{align-self:flex-start;background:#eef4ee;color:#2f6b45;border-radius:8px;padding:4px 10px;font-size:13px}
+.stock::before{content:'●';margin-right:6px}
+.stock.none{background:var(--blush);color:var(--rose)}
+.pick-label{margin:0 0 6px;font-size:14px}
+.info .chips{display:flex;flex-wrap:wrap;gap:8px}
+.info .chips button{display:flex;align-items:center;justify-content:center;gap:8px;min-width:44px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:8px 12px}
+.info .chips button.on{border:2px solid var(--rose);background:var(--blush);color:var(--ink);padding:7px 11px}
+.pick-color button{min-width:96px!important;justify-content:flex-start!important}
+.dot{width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.15);flex:none}
+.size-qty{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.more-box{border:1px solid var(--line);background:#fff;border-radius:10px;padding:12px}
+.more-box .row{flex-wrap:wrap}
+.more-box small{color:var(--mute)}
+.dashed{margin-top:10px;border:1.5px dashed var(--gold);background:none;border-radius:8px;padding:8px 14px}
+.info .error:empty{display:none}
+.perks{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);border-block:1px solid var(--line);padding:10px 0}
+.info .acc p,.info .acc ul{font-size:14px;line-height:1.7}
+
+/* ---------- অর্ডার ফর্ম ও কার্ট ---------- */
+.co-card{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:16px}
+.co-title{margin:0;background:var(--cream);border-bottom:1px solid var(--line);padding:12px;font-weight:700;font-size:14px}
+.co-body{padding:12px}
+.checkout em{color:#c0262d;font-style:normal}
+.checkout small{color:var(--mute)}
+.areas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.areas label{display:flex!important;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:10px 8px;font-size:13px}
+.areas label:has(input:checked){border-color:var(--gold);background:var(--cream)}
+.pay-method{display:flex!important;align-items:center;gap:8px}
+.areas input,.pay-method input{width:auto!important;margin:0;accent-color:var(--rose)}
+.co-table{width:100%;border-collapse:collapse;font-size:12px}
+.co-table th,.co-table td{border:1px solid var(--line);padding:6px 4px;text-align:center;vertical-align:middle}
+.co-table th{background:var(--cream);font-weight:700}
+.co-item{display:flex;align-items:center;gap:6px;text-align:left}
+.co-item img{width:40px;height:50px;object-fit:cover;object-position:top center;border-radius:4px;flex:none}
+.co-item span{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.co-table .qty button{padding:4px 7px}
+.del{border:0;background:none;padding:4px;color:var(--rose)}
+.del svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6}
+.co-coupon{display:flex;gap:8px;padding:10px}
+.co-coupon input{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:9px;font-size:16px;text-transform:uppercase}
+.checkout .free-note{margin:0 10px 10px}
+.checkout .totals{margin:0;padding:0;border:0}
+.checkout .totals .row{border-top:1px solid var(--line);padding:9px 12px;margin:0}
+.checkout .totals .grand{font-weight:700;font-size:16px}

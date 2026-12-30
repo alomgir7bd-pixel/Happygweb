@@ -2,6 +2,7 @@
   "functions": { "api/page.js": { "includeFiles": "index.html" } },
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/admin/", "destination": "/admin.html" },
     { "source": "/product", "destination": "/index.html" },
     { "source": "/product/", "destination": "/index.html" },
     { "source": "/product/:id", "destination": "/api/page?type=product&id=:id" },
