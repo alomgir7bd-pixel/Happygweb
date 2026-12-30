@@ -434,3 +434,6 @@ details.form summary{cursor:pointer;font-weight:600;padding:6px 0}
 @media (max-width:719px){.footer-bar .copy{white-space:nowrap;font-size:clamp(9.5px,3vw,13px);letter-spacing:0;text-align:center}}
 .wa-float,.msg-float{transition:opacity .25s,visibility .25s}
 @media (max-width:719px){body.at-foot .wa-float,body.at-foot .msg-float{opacity:0;visibility:hidden}}
+
+/* গ্যালারির ছবি উপর থেকে দেখানো হয়, যাতে মাথা কাটা না যায় */
+.card .pic img,.mini-pic img,.related-grid img,.thumbs img,.item img,[data-alt]>img.alt-img.alt-img{object-position:top center}

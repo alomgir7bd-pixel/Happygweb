@@ -76,11 +76,9 @@ function doPrint(html, pageSize, margin){
   area.innerHTML = html;
   document.body.classList.add('printing');
 
-  setTimeout(() => {
-    window.print();
-    document.body.classList.remove('printing');
-    area.innerHTML = '';
-  }, 150);
+  /* ছবি লোড হওয়ার পর প্রিন্ট; মোবাইলে print() আগেই ফিরে আসে, তাই লেখা মুছে ফেলা হয় না */
+  const loaded = [...area.querySelectorAll('img')].map(i => i.complete ? null : new Promise(r => { i.onload = i.onerror = r; }));
+  Promise.race([Promise.all(loaded), new Promise(r => setTimeout(r, 4000))]).then(() => setTimeout(() => window.print(), 150));
 }
 
 // ================== ইমেজ আপলোড ==================
@@ -594,6 +592,77 @@ $('#btnExportExcel').addEventListener('click', () => {
 $('#btnExportJSON').addEventListener('click', () => {
   downloadBlob(JSON.stringify(products, null, 2), 'simorina-products.json', 'application/json');
   toast('JSON এক্সপোর্ট হয়েছে!', 'info');
+});
+
+// ---------- সব ডেটার প্রিন্ট ও এক্সপোর্ট (CSV, Excel, JSON, PDF, XML, NDJSON) ----------
+const when = d => d ? new Date(d).toLocaleString('en-GB', { timeZone:'Asia/Dhaka' }) : '';
+const DATASETS = {
+  products: () => ({ title:'প্রোডাক্ট রিপোর্ট', one:'product', heads:HEADS, rows:exportRows(), records:products }),
+  orders: () => {
+    const list = filteredOrders;
+    return { title:'অর্ডার রিপোর্ট', one:'order', records:list, partial:list.length < orders.length,
+      heads:['কোড','তারিখ','কাস্টমার','ফোন','ঠিকানা','আইটেম','মোট','স্ট্যাটাস','কুরিয়ার','রিটার্ন'],
+      rows:list.map(o => [orderCode(o), when(o.created_at), o.customer_name||'', o.phone||'', o.address||'',
+        (Array.isArray(o.items) ? o.items : []).map(i => `${i.title||i.name||''} (${[i.size, i.color].filter(Boolean).join(', ')}) x${i.qty||i.quantity||1}`).join('; '),
+        Number(o.total||0), o.status||'', o.courier||'', returnOf(o.id) ? 'হ্যাঁ' : '']) };
+  },
+  customers: () => {
+    const q = $('#custSearch').value.trim().toLowerCase(), all = customers();
+    const records = all.filter(c => !q || `${c.name} ${c.phone}`.toLowerCase().includes(q)).map(c => {
+      const last = c.list.reduce((a, o) => new Date(o.created_at) > new Date(a.created_at) ? o : a);
+      return { name:c.name||'', phone:c.phone||'', address:last.address||'', orders:c.list.length, total:c.total, cancelled_or_returned:c.bad, last_order:last.created_at };
+    });
+    return { title:'কাস্টমার রিপোর্ট', one:'customer', records, partial:records.length < all.length,
+      heads:['নাম','ফোন','ঠিকানা','অর্ডার','মোট কেনা','বাতিল/রিটার্ন','শেষ অর্ডার'],
+      rows:records.map(c => [c.name, c.phone, c.address, c.orders, c.total, c.cancelled_or_returned, when(c.last_order)]) };
+  },
+  logs: () => ({ title:'অ্যাক্টিভিটি লগ (সর্বশেষ ২০০)', one:'log', records:logs,
+    heads:['সময়','কে','কাজ','কোথায়','কোনটি'],
+    rows:logs.map(l => [when(l.created_at), l.actor||'', l.action||'', l.table_name||'', l.item||'']) })
+};
+const xmlText = s => String(s).replace(/[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '')
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function xmlNode(tag, v){
+  if (!/^(?!xml)[A-Za-z_][\w.-]*$/i.test(tag)) tag = 'field';
+  if (v === null || v === undefined) return `<${tag}/>`;
+  if (Array.isArray(v)) return `<${tag}>${v.map(x => xmlNode('item', x)).join('')}</${tag}>`;
+  if (typeof v === 'object') return `<${tag}>${Object.entries(v).map(([k, x]) => xmlNode(k, x)).join('')}</${tag}>`;
+  return `<${tag}>${xmlText(v)}</${tag}>`;
+}
+const toCSV = (heads, rows) => '\uFEFF' + [heads, ...rows].map(r => r.map(csvCell).join(',')).join('\n');
+function printReport(d){
+  const html = `<div class="a4-report">
+    <div class="a4-header"><h1>SIMORINA FASHION</h1><div class="a4-sub">${esc(d.title)}</div>
+      <div class="a4-meta">মোট: ${d.rows.length} টি${d.partial ? ' (ফিল্টার করা)' : ''} • প্রিন্ট: ${new Date().toLocaleString('bn-BD')}</div></div>
+    <table class="a4-table"><thead><tr><th>#</th>${d.heads.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+      <tbody>${d.rows.map((r, i) => `<tr><td>${i+1}</td>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div class="a4-footer">SIMORINA FASHION • ${esc(cfg.phone)}</div></div>`;
+  doPrint(html, d.heads.length > 6 ? 'A4 landscape' : 'A4 portrait', '10mm');
+}
+async function exportData(kind, format){
+  if (kind === 'logs') await loadLogs();
+  const d = DATASETS[kind]();
+  if (!d.rows.length) return toast('এক্সপোর্ট করার মতো কিছু নেই', 'error');
+  const file = `simorina-${kind}`;
+  if (format === 'print' || format === 'pdf') {
+    if (format === 'pdf') toast('প্রিন্ট স্ক্রিনে "Save as PDF" বেছে নিন', 'info');
+    return printReport(d);
+  }
+  if (format === 'csv') downloadBlob(toCSV(d.heads, d.rows), file + '.csv', 'text/csv;charset=utf-8');
+  else if (format === 'excel') {
+    if (!window.XLSX) return toast('Excel লাইব্রেরি লোড হয়নি', 'error');
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([d.heads, ...d.rows]), kind);
+    XLSX.writeFile(wb, file + '.xlsx');
+  }
+  else if (format === 'json') downloadBlob(JSON.stringify(d.records, null, 2), file + '.json', 'application/json');
+  else if (format === 'ndjson') downloadBlob(d.records.map(r => JSON.stringify(r)).join('\n') + '\n', file + '.ndjson', 'application/x-ndjson');
+  else if (format === 'xml') downloadBlob(`<?xml version="1.0" encoding="UTF-8"?>\n<${kind}>\n${d.records.map(r => xmlNode(d.one, r)).join('\n')}\n</${kind}>\n`, file + '.xml', 'application/xml');
+  toast(format.toUpperCase() + ' এক্সপোর্ট হয়েছে!', 'info');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-export]');
+  if (b) exportData(...b.dataset.export.split(':'));
 });
 
 // ================== অর্ডার ==================

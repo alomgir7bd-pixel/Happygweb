@@ -108,6 +108,9 @@
             <button class="btn btn-outline btn-sm" id="btnExportCSV">📄 CSV</button>
             <button class="btn btn-outline btn-sm" id="btnExportExcel">📊 Excel</button>
             <button class="btn btn-outline btn-sm" id="btnExportJSON">📋 JSON</button>
+            <button class="btn btn-outline btn-sm" data-export="products:pdf">📕 PDF</button>
+            <button class="btn btn-outline btn-sm" data-export="products:xml">🧩 XML</button>
+            <button class="btn btn-outline btn-sm" data-export="products:ndjson">🧾 NDJSON</button>
             <button class="btn btn-outline btn-sm" id="btnImport">📥 ইমপোর্ট</button>
             <button class="btn btn-outline btn-sm" id="btnTemplate">🧾 নমুনা ফাইল</button>
             <input type="file" id="importFile" accept=".csv,.xlsx,.xls" hidden>
@@ -133,6 +136,7 @@
           <button class="btn btn-primary" id="btnAddOrder">+ ম্যানুয়াল অর্ডার</button>
         </div>
       </div>
+      <div class="export-bar"><button type="button" class="btn btn-sm btn-primary" data-export="orders:print">🖨️ Print All Orders</button><button type="button" class="btn btn-sm btn-outline" data-export="orders:csv">📄 CSV</button><button type="button" class="btn btn-sm btn-outline" data-export="orders:excel">📊 Excel</button><button type="button" class="btn btn-sm btn-outline" data-export="orders:json">📋 JSON</button><button type="button" class="btn btn-sm btn-outline" data-export="orders:pdf">📕 PDF</button><button type="button" class="btn btn-sm btn-outline" data-export="orders:xml">🧩 XML</button><button type="button" class="btn btn-sm btn-outline" data-export="orders:ndjson">🧾 NDJSON</button></div>
       <div class="chips" id="orderChips"></div>
       <div class="filters">
         <label>থেকে <input id="fFrom" type="date"></label><label>পর্যন্ত <input id="fTo" type="date"></label>
@@ -155,6 +159,7 @@
     <section class="page" id="page-customers">
       <div class="page-header"><h1>কাস্টমার</h1>
         <div class="search-box"><span class="icon">🔍</span><input id="custSearch" placeholder="নাম / ফোন..."></div></div>
+      <div class="export-bar"><button type="button" class="btn btn-sm btn-primary" data-export="customers:print">🖨️ Print All Customers</button><button type="button" class="btn btn-sm btn-outline" data-export="customers:csv">📄 CSV</button><button type="button" class="btn btn-sm btn-outline" data-export="customers:excel">📊 Excel</button><button type="button" class="btn btn-sm btn-outline" data-export="customers:json">📋 JSON</button><button type="button" class="btn btn-sm btn-outline" data-export="customers:pdf">📕 PDF</button><button type="button" class="btn btn-sm btn-outline" data-export="customers:xml">🧩 XML</button><button type="button" class="btn btn-sm btn-outline" data-export="customers:ndjson">🧾 NDJSON</button></div>
       <div class="card"><div class="table-wrap"><table>
         <thead><tr><th>নাম</th><th>ফোন</th><th>অর্ডার</th><th>মোট কেনা</th><th>বাতিল/রিটার্ন</th><th>শেষ অর্ডার</th><th>হিস্ট্রি</th></tr></thead>
         <tbody id="customersBody"></tbody></table></div></div>
@@ -218,6 +223,7 @@
     <section class="page" id="page-logs">
       <div class="page-header"><h1>অ্যাক্টিভিটি লগ</h1>
         <div class="search-box"><span class="icon">🔍</span><input id="logSearch" placeholder="ইমেইল / আইটেম..."></div></div>
+      <div class="export-bar"><button type="button" class="btn btn-sm btn-primary" data-export="logs:print">🖨️ Print All Logs</button><button type="button" class="btn btn-sm btn-outline" data-export="logs:csv">📄 CSV</button><button type="button" class="btn btn-sm btn-outline" data-export="logs:excel">📊 Excel</button><button type="button" class="btn btn-sm btn-outline" data-export="logs:json">📋 JSON</button><button type="button" class="btn btn-sm btn-outline" data-export="logs:pdf">📕 PDF</button><button type="button" class="btn btn-sm btn-outline" data-export="logs:xml">🧩 XML</button><button type="button" class="btn btn-sm btn-outline" data-export="logs:ndjson">🧾 NDJSON</button></div>
       <div class="card"><div class="table-wrap"><table>
         <thead><tr><th>সময়</th><th>কে</th><th>কাজ</th><th>কোথায়</th><th>কোনটি</th></tr></thead>
         <tbody id="logsBody"></tbody></table></div></div>
